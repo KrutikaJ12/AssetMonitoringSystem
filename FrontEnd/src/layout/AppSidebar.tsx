@@ -148,7 +148,7 @@ const othersItems: NavItem[] = [
 
 
 const AppSidebar: React.FC = () => {
-  const { hasModule } = useAuth();
+  const { hasModule, user } = useAuth();
   const { isExpanded, isMobileOpen, isHovered, setIsHovered } = useSidebar();
   const location = useLocation();
   let role = "admin";
@@ -157,11 +157,44 @@ const AppSidebar: React.FC = () => {
   } else if (location.pathname.startsWith("/operator")) {
     role = "operator";
   }
-  const navItems = menuConfig[role].filter((item) => {
-    if (!item.moduleCode) return true;
 
-    return hasModule(item.moduleCode);
-});
+  // 👇 YAHAN SE START: CustomerID === 1 par BMS reports hide karein
+  const currentCustomerId = Number(
+    (user as { customerId?: number; CustomerID?: number } | null)?.customerId ??
+      (user as { customerId?: number; CustomerID?: number } | null)?.CustomerID ??
+      localStorage.getItem("customerId") ??
+      localStorage.getItem("CustomerID")
+  );
+
+  const isBmsReport = (entry: { name?: string; path?: string }) => {
+    const name = (entry.name || "").toLowerCase();
+    const path = (entry.path || "").toLowerCase();
+    return (
+      name.includes("bms") ||
+      path.includes("bmssummaryreport") ||
+      path.includes("bmscellreport") ||
+      path.includes("bms-summary") ||
+      path.includes("bms-cell")
+    );
+  };
+
+  const navItems = menuConfig[role]
+    .filter((item) => {
+      if (!item.moduleCode) return true;
+
+      return hasModule(item.moduleCode);
+    })
+    .map((item) => {
+      if (!item.subItems) return item;
+
+      return {
+        ...item,
+        subItems: item.subItems.filter(
+          (sub) => !(currentCustomerId === 1 && isBmsReport(sub))
+        ),
+      };
+    });
+  // 👆 YAHAN TAK
 console.log("navItems",navItems)
   const [openSubmenu, setOpenSubmenu] = useState<{
     type: "main" | "others";

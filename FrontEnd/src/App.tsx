@@ -38,6 +38,28 @@ import MovementReport from "./pages/Reports/MovementReport";
 import StopReport from "./pages/Reports/StopReport";
 import LiveTrackingPage from "./pages/Tracking/LiveTrackingPage";
 import BmsPage from "./pages/bms/BmsPage";
+import BmsSummaryReport from "./pages/Reports/BmsSummaryReport";
+import BmsCellReport from "./pages/Reports/BmsCellReport";
+import { useAuth } from "./hooks/useAuth";
+
+
+
+
+function BmsCustomerGuard({ children }: { children: React.ReactNode }) {
+  const { user } = useAuth();
+  const currentCustomerId = Number(
+    (user as { customerId?: number; CustomerID?: number } | null)?.customerId ??
+      (user as { customerId?: number; CustomerID?: number } | null)?.CustomerID ??
+      localStorage.getItem("customerId") ??
+      localStorage.getItem("CustomerID")
+  );
+
+  if (currentCustomerId === 1) {
+    return <Navigate to="/forbidden" replace />;
+  }
+
+  return <>{children}</>;
+}
 
 export default function App() {
   return (
@@ -112,6 +134,34 @@ export default function App() {
     <ProtectedRoute>
       <PermissionRoute permission="ASSET_VIEW">
         <BmsPage />
+      </PermissionRoute>
+    </ProtectedRoute>
+  }
+/>
+
+{/* Route for BMS Summary Report */}
+<Route
+  path="/admin/reports/bmssummaryreport"
+  element={
+    <ProtectedRoute>
+      <PermissionRoute permission="REPORT_VIEW">
+       <BmsCustomerGuard>
+          <BmsSummaryReport />
+        </BmsCustomerGuard>
+      </PermissionRoute>
+    </ProtectedRoute>
+  }
+/>
+
+{/* Route for BMS Summary Report */}
+<Route
+  path="/admin/reports/bmscellreport"
+  element={
+    <ProtectedRoute>
+      <PermissionRoute permission="REPORT_VIEW">
+       <BmsCustomerGuard>
+          <BmsCellReport />
+        </BmsCustomerGuard>
       </PermissionRoute>
     </ProtectedRoute>
   }
