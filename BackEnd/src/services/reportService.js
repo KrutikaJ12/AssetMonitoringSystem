@@ -674,7 +674,7 @@ async function getAssetReportDetails({
     .input("fromDate", sql.Date, fromDate)
     .input("toDate", sql.Date, toDate).query(`
             SELECT
-                aed.EventDateTimeUtc AS EventTime,
+                aed.EventDateTime AS EventTime,
 
                 asi.StatusCode AS Status,
 
@@ -695,17 +695,17 @@ async function getAssetReportDetails({
 
             LEFT JOIN dbo.AssetStatusInterval asi
                 ON asi.AssetID = aed.AssetID
-                AND aed.EventDateTimeUtc >= asi.StartDateTimeUtc
+                AND aed.EventDateTime >= asi.StartDateTimeUtc
                 AND (
-                    aed.EventDateTimeUtc < asi.EndDateTimeUtc
+                    aed.EventDateTime < asi.EndDateTimeUtc
                     OR asi.EndDateTimeUtc IS NULL
                 )
 
             WHERE aed.AssetID = @assetId
-              AND aed.EventDateTimeUtc >= @fromDate
-              AND aed.EventDateTimeUtc < DATEADD(DAY, 1, @toDate)
+              AND aed.EventDateTime >= @fromDate
+              AND aed.EventDateTime < DATEADD(DAY, 1, @toDate)
 
-            ORDER BY aed.EventDateTimeUtc;
+            ORDER BY aed.EventDateTime;
         `);
 
   return {
