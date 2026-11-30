@@ -17,6 +17,7 @@ const { connectDB } = require("./src/config/db")
 const reportRoutes = require("./src/routes/reportRoutes");
 //For bms(ev) customer
 const bmsRoutes = require("./src/routes/bmsroutes")
+const bmsReportRoutes = require("./src/routes/bmsReportRoutes"); // [CHANGED]
 
 // Socket aur Worker imports
 const { initSocket } = require("./src/sockets/socketServer");
@@ -38,6 +39,7 @@ app.use("/api",opratorRoutes)
 app.use("/api",assetRoutes);
 app.use("/api",userRoutes)
 app.use("/api/reports", reportRoutes);
+app.use("/api/reports", bmsReportRoutes); // [CHANGED]
 //For bms(ev) customer
 app.use("/api/bms",bmsRoutes)
 

@@ -2,7 +2,7 @@ type NavItem = {
   name: string;
 //   icon: React.ReactNode;
   path?: string;
-  subItems?: { name: string; path: string; pro?: boolean; new?: boolean }[];
+  subItems?: { name: string; path: string; pro?: boolean; new?: boolean;hideForCustomerOne?: boolean; }[];
 };
 
 // export const adminMenu: NavItem[] = [
@@ -133,6 +133,18 @@ export const adminMenu: NavItem[] = [
       name: "Stop Report",
       path: "/admin/reports/stopreport",
       pro: false,
+    },
+     {
+      name: "Bms Summary Report",
+      path: "/admin/reports/bmssummaryreport",
+      pro: false,
+      hideForCustomerOne: true,
+    },
+     {
+      name: "Bms Cell Report",
+      path: "/admin/reports/bmscellreport",
+      pro: false,
+      hideForCustomerOne: true,
     },
   ],
 },
