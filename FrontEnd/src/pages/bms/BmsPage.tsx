@@ -34,6 +34,7 @@ interface BatteryInfo {
   BatteryID: string;
   BatterySerialNo: string;
   CustomerID: number;
+  CustomerID: number;
   BMSIdentifier: string;
   BatteryChemistry: string;
   NominalVoltageV: number;
@@ -48,7 +49,7 @@ interface LiveTelemetry {
   StateOfChargePercent: number;
   StateOfHealthPercent: number | null;
   PackVoltageV: number;
-  PackCurrentA: number;
+  PackCurrentA: number | null;
   PackPowerKW: number;
   CellVoltageMinV: number;
   CellVoltageMaxV: number;
@@ -67,7 +68,7 @@ interface CellReading {
   CellReadingID: string;
   CellNo: number;
   CellVoltageV: number;
-  CellTemperatureC: number;
+  CellTemperatureC: number | null;
   BalancingActive: boolean;
 }
 
@@ -76,7 +77,7 @@ interface HistoricalTelemetry {
   BatteryID: string;
   EventDateTimeUtc: string;
   PackVoltageV: number;
-  PackCurrentA: number;
+  PackCurrentA: number | null;
   PackPowerKW: number;
   StateOfChargePercent: number;
   StateOfHealthPercent: number;
@@ -272,16 +273,22 @@ export default function BmsPage() {
       : "Idle";
 
   // Current is positive while charging and negative while discharging.
-  const current = telemetry.IsDischarging
-    ? -Math.abs(telemetry.PackCurrentA)
-    : telemetry.IsCharging
-      ? Math.abs(telemetry.PackCurrentA)
-      : telemetry.PackCurrentA;
+  const current =
+    telemetry.PackCurrentA == null
+      ? null
+      : telemetry.IsDischarging
+        ? -Math.abs(telemetry.PackCurrentA)
+        : telemetry.IsCharging
+          ? Math.abs(telemetry.PackCurrentA)
+          : telemetry.PackCurrentA;
 
   // Calculate cell temperature difference from the latest cell readings.
   const cellTemperatures = cells
-    .map((cell) => Number(cell.CellTemperatureC))
-    .filter(Number.isFinite);
+    .map((cell) => cell.CellTemperatureC)
+    .filter(
+      (temperature): temperature is number =>
+        temperature !== null && Number.isFinite(temperature),
+    );
 
   const maxCellTemperature =
     cellTemperatures.length > 0
@@ -441,7 +448,11 @@ export default function BmsPage() {
 
             <MetricCard
               title="Current"
-              value={`${batteryData.current?.toFixed(2)} A`}
+              value={
+                batteryData.current !== null
+                  ? `${batteryData.current.toFixed(2)} A`
+                  : "-- A"
+              }
               subtitle="Charge (+) / Discharge (-)"
             />
 
@@ -542,7 +553,9 @@ export default function BmsPage() {
 
               <div className="text-center -mt-2">
                 <div className="text-lg font-bold text-slate-800">
-                  {batteryData.current?.toFixed(1)} A
+                  {batteryData.current !== null
+                    ? `${batteryData.current.toFixed(1)} A`
+                    : "-- A"}
                 </div>
                 <div className="text-[11px] text-slate-400">
                   {batteryData.mode}
@@ -811,7 +824,9 @@ export default function BmsPage() {
                         </div>
 
                         <div className="text-[11px] text-emerald-600 mt-0.5">
-                          {Number(cell.CellTemperatureC).toFixed(1)}°C
+                          {cell.CellTemperatureC != null
+                            ? `${cell.CellTemperatureC.toFixed(1)}°C`
+                            : "--"}
                         </div>
 
                         {cell.BalancingActive && (
