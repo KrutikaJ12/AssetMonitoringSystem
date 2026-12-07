@@ -1,10 +1,17 @@
-import { useState } from "react";
+
+import React, {
+  memo,
+  useState,
+  useEffect, // UPDATED
+  useMemo, // UPDATED
+} from "react";
 import { useGetBmsData } from "../../hooks/useBmsInsights";
 import { TabItem, Tabs } from "../../components/common/Tabs";
 import LiveTracking from "../Tracking/LiveTrackingPage";
 import Chart from "react-apexcharts";
 import type { ApexOptions } from "apexcharts";
 import { ArrowLeft } from "lucide-react";
+
 // type TabType = "location"|"trends" | "cells";
 const TABS = [
   { key: "location", label: "Location" },
@@ -13,6 +20,7 @@ const TABS = [
 ] as const satisfies readonly TabItem[];
 
 type TabType = (typeof TABS)[number]["key"];
+
 const TREND_TABS = [
   { key: "soc", label: "SOC & SOH" },
   { key: "voltage", label: "Voltage" },
@@ -21,10 +29,11 @@ const TREND_TABS = [
 ] as const satisfies readonly TabItem[];
 
 type TrendTabType = (typeof TREND_TABS)[number]["key"];
+
 interface BatteryInfo {
   BatteryID: string;
   BatterySerialNo: string;
-   CustomerID: number;
+  CustomerID: number;
   BMSIdentifier: string;
   BatteryChemistry: string;
   NominalVoltageV: number;
@@ -61,6 +70,7 @@ interface CellReading {
   CellTemperatureC: number;
   BalancingActive: boolean;
 }
+
 interface HistoricalTelemetry {
   BatteryTelemetryID: string;
   BatteryID: string;
@@ -82,6 +92,7 @@ interface HistoricalTelemetry {
   ChargingPowerKW: number;
   CycleCount: number;
 }
+
 interface BmsApiData {
   batteryInfo: BatteryInfo | null;
   liveTelemetry: LiveTelemetry | null;
@@ -99,7 +110,6 @@ function formatDate(date: string | null | undefined) {
     year: "numeric",
   });
 }
-
 
 /* --- BACK BUTTON COMPONENT --- */
 
@@ -122,13 +132,46 @@ function BackButton({ customerId }: { customerId?: number | null }) {
   );
 }
 
+type TrendField = {
+  name: string;
+  key: keyof HistoricalTelemetry;
+};
+
+// UPDATED: Keep trend field definitions outside BmsPage.
+// This prevents new field arrays being created on every render.
+const TREND_FIELDS: Record<TrendTabType, TrendField[]> = {
+  soc: [
+    { name: "SOC", key: "StateOfChargePercent" },
+    { name: "SOH", key: "StateOfHealthPercent" },
+  ],
+  voltage: [
+    { name: "Voltage", key: "PackVoltageV" },
+  ],
+  current: [
+    { name: "Current", key: "PackCurrentA" },
+  ],
+  temperature: [
+    { name: "Temperature", key: "BatteryTemperatureC" },
+  ],
+};
+
 export default function BmsPage() {
   const [activeTab, setActiveTab] = useState<TabType>("location");
   const [threshold, setThreshold] = useState<number>(0.5);
-  const [activeTrendTab, setActiveTrendTab] = useState<TrendTabType>("soc");
+  const [activeTrendTab, setActiveTrendTab] =
+    useState<TrendTabType>("soc");
+
+  // UPDATED: Separate chart visibility state.
+  const [showTrendChart, setShowTrendChart] = useState(false);
+
   const assetId = new URLSearchParams(window.location.search).get("vehicleId");
 
-  const { data: response, isLoading, isError, error } = useGetBmsData(assetId);
+  const {
+    data: response,
+    isLoading,
+    isError,
+    error,
+  } = useGetBmsData(assetId);
 
   /*
    * Supports both response shapes:
@@ -138,6 +181,34 @@ export default function BmsPage() {
   const apiData = (response?.data?.data ?? response?.data ?? response) as
     | BmsApiData
     | undefined;
+
+  // UPDATED: Defer chart mounting until after the selected tab paints.
+  useEffect(() => {
+    if (activeTab !== "trends") {
+      setShowTrendChart(false);
+      return;
+    }
+
+    setShowTrendChart(false);
+
+    const frameId = window.requestAnimationFrame(() => {
+      setShowTrendChart(true);
+    });
+
+    return () => {
+      window.cancelAnimationFrame(frameId);
+    };
+  }, [activeTab, activeTrendTab]);
+
+  // UPDATED: Stable tab handlers.
+  const handleMainTabChange = (key: string) => {
+    setActiveTab(key as TabType);
+  };
+
+  const handleTrendTabChange = (key: string) => {
+    setShowTrendChart(false);
+    setActiveTrendTab(key as TrendTabType);
+  };
 
   if (isLoading) {
     return (
@@ -171,6 +242,7 @@ export default function BmsPage() {
   const telemetry = apiData?.liveTelemetry;
   const cells = apiData?.cellReadings ?? [];
   const history = apiData?.historicalTelemetry ?? [];
+
   if (!battery || !telemetry) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-slate-50">
@@ -270,8 +342,9 @@ export default function BmsPage() {
 
   return (
     <div className="min-h-screen bg-slate-50 p-2 md:p-6 text-slate-800">
-       {/* BACK BUTTON - ONLY FOR CUSTOMER ID 2 */}
+      {/* BACK BUTTON - ONLY FOR CUSTOMER ID 2 */}
       <BackButton customerId={battery.CustomerID} />
+
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
         {/* LEFT COLUMN: LIVE OVERVIEW */}
         <div className="lg:col-span-4 space-y-4">
@@ -368,7 +441,7 @@ export default function BmsPage() {
 
             <MetricCard
               title="Current"
-              value={`${batteryData.current.toFixed(2)} A`}
+              value={`${batteryData.current?.toFixed(2)} A`}
               subtitle="Charge (+) / Discharge (-)"
             />
 
@@ -469,7 +542,7 @@ export default function BmsPage() {
 
               <div className="text-center -mt-2">
                 <div className="text-lg font-bold text-slate-800">
-                  {batteryData.current.toFixed(1)} A
+                  {batteryData.current?.toFixed(1)} A
                 </div>
                 <div className="text-[11px] text-slate-400">
                   {batteryData.mode}
@@ -523,6 +596,7 @@ export default function BmsPage() {
                 sub="Latest snapshot"
               />
             </div> */}
+
             {/* Tabs */}
             {/* <div className="flex items-center gap-2">
               <button
@@ -557,11 +631,13 @@ export default function BmsPage() {
                 Cells
               </button>
             </div> */}
+
             <Tabs
               tabs={[...TABS]}
               active={activeTab}
-              onChange={(key) => setActiveTab(key as TabType)}
+              onChange={handleMainTabChange}
             />
+
             {activeTab === "trends" && (
               <>
                 {/* Timeline Controls */}
@@ -598,117 +674,96 @@ export default function BmsPage() {
                     <Tabs
                       tabs={[...TREND_TABS]}
                       active={activeTrendTab}
-                      onChange={(key) => setActiveTrendTab(key as TrendTabType)}
+                      onChange={handleTrendTabChange}
                     />
 
                     <div className="rounded-lg border border-slate-200 bg-white p-4">
-                      {activeTrendTab === "soc" && (
-                        <div>
-                          <h3 className="text-sm font-semibold text-slate-700">
-                            State of Charge & Health
-                          </h3>
-                          <p className="text-xs text-slate-400 mt-1">
-                            Historical SOC and SOH readings
+                      {!showTrendChart ? (
+                        // UPDATED: Show immediate lightweight feedback.
+                        <div className="flex min-h-[280px] items-center justify-center">
+                          <p className="text-xs text-slate-400">
+                            Preparing chart...
                           </p>
-                          {history.length > 0 ? (
-                            <BmsTrendChart
-                              title="State of Charge & Health"
-                              unit="%"
-                              history={history}
-                              color="#0d9488"
-                              secondColor="#6366f1"
-                              fields={[
-                                { name: "SOC", key: "StateOfChargePercent" },
-                                { name: "SOH", key: "StateOfHealthPercent" },
-                              ]}
-                            />
-                          ) : (
-                            <p className="text-xs text-slate-400 mt-4">
-                              No historical telemetry available.
-                            </p>
-                          )}
                         </div>
-                      )}
+                      ) : (
+                        <>
+                          {activeTrendTab === "soc" && (
+                            <div>
+                              <h3 className="text-sm font-semibold text-slate-700">
+                                State of Charge & Health
+                              </h3>
+                              <p className="text-xs text-slate-400 mt-1">
+                                Historical SOC and SOH readings
+                              </p>
 
-                      {activeTrendTab === "voltage" && (
-                        <div>
-                          <h3 className="text-sm font-semibold text-slate-700">
-                            Pack Voltage
-                          </h3>
-                          <p className="text-xs text-slate-400 mt-1">
-                            Historical battery pack voltage
-                          </p>
-                          {history.length > 0 ? (
-                            <BmsTrendChart
-                              title="Pack Voltage"
-                              unit="V"
-                              history={history}
-                              color="#0284c7"
-                              fields={[
-                                { name: "Voltage", key: "PackVoltageV" },
-                              ]}
-                            />
-                          ) : (
-                            <p className="text-xs text-slate-400 mt-4">
-                              No historical telemetry available.
-                            </p>
+                              <BmsTrendChart
+                                title="State of Charge & Health"
+                                unit="%"
+                                history={history}
+                                color="#0d9488"
+                                secondColor="#6366f1"
+                                fields={TREND_FIELDS.soc}
+                              />
+                            </div>
                           )}
-                        </div>
-                      )}
 
-                      {activeTrendTab === "current" && (
-                        <div>
-                          <h3 className="text-sm font-semibold text-slate-700">
-                            Charging / Discharging Current
-                          </h3>
-                          <p className="text-xs text-slate-400 mt-1">
-                            Historical battery current
-                          </p>
-                          {history.length > 0 ? (
-                            <BmsTrendChart
-                              title="Charging / Discharging Current"
-                              unit="A"
-                              history={history}
-                              color="#8b5cf6"
-                              fields={[
-                                { name: "Current", key: "PackCurrentA" },
-                              ]}
-                            />
-                          ) : (
-                            <p className="text-xs text-slate-400 mt-4">
-                              No historical telemetry available.
-                            </p>
-                          )}
-                        </div>
-                      )}
+                          {activeTrendTab === "voltage" && (
+                            <div>
+                              <h3 className="text-sm font-semibold text-slate-700">
+                                Pack Voltage
+                              </h3>
+                              <p className="text-xs text-slate-400 mt-1">
+                                Historical battery pack voltage
+                              </p>
 
-                      {activeTrendTab === "temperature" && (
-                        <div>
-                          <h3 className="text-sm font-semibold text-slate-700">
-                            Battery Temperature
-                          </h3>
-                          <p className="text-xs text-slate-400 mt-1">
-                            Historical battery temperature
-                          </p>
-                          {history.length > 0 ? (
-                            <BmsTrendChart
-                              title="Battery Temperature"
-                              unit="°C"
-                              history={history}
-                              color="#ea580c"
-                              fields={[
-                                {
-                                  name: "Temperature",
-                                  key: "BatteryTemperatureC",
-                                },
-                              ]}
-                            />
-                          ) : (
-                            <p className="text-xs text-slate-400 mt-4">
-                              No historical telemetry available.
-                            </p>
+                              <BmsTrendChart
+                                title="Pack Voltage"
+                                unit="V"
+                                history={history}
+                                color="#0284c7"
+                                fields={TREND_FIELDS.voltage}
+                              />
+                            </div>
                           )}
-                        </div>
+
+                          {activeTrendTab === "current" && (
+                            <div>
+                              <h3 className="text-sm font-semibold text-slate-700">
+                                Charging / Discharging Current
+                              </h3>
+                              <p className="text-xs text-slate-400 mt-1">
+                                Historical battery current
+                              </p>
+
+                              <BmsTrendChart
+                                title="Charging / Discharging Current"
+                                unit="A"
+                                history={history}
+                                color="#8b5cf6"
+                                fields={TREND_FIELDS.current}
+                              />
+                            </div>
+                          )}
+
+                          {activeTrendTab === "temperature" && (
+                            <div>
+                              <h3 className="text-sm font-semibold text-slate-700">
+                                Battery Temperature
+                              </h3>
+                              <p className="text-xs text-slate-400 mt-1">
+                                Historical battery temperature
+                              </p>
+
+                              <BmsTrendChart
+                                title="Battery Temperature"
+                                unit="°C"
+                                history={history}
+                                color="#ea580c"
+                                fields={TREND_FIELDS.temperature}
+                              />
+                            </div>
+                          )}
+                        </>
                       )}
                     </div>
                   </div>
@@ -725,6 +780,7 @@ export default function BmsPage() {
                 )}
               </>
             )}
+
             {activeTab === "location" && (
               <>
                 <div>
@@ -818,12 +874,11 @@ function SummaryHighlightCard({
   );
 }
 
-type TrendField = {
-  name: string;
-  key: keyof HistoricalTelemetry;
-};
+// TrendField is declared above BmsPage so the field definitions stay stable.
 
-function BmsTrendChart({
+
+// UPDATED: Memoized chart with memoized data/options and deferred mount.
+const BmsTrendChart = memo(function BmsTrendChart({
   title,
   unit,
   history,
@@ -838,74 +893,104 @@ function BmsTrendChart({
   secondColor?: string;
   fields: TrendField[];
 }) {
-  const series = fields.map((field) => ({
-    name: field.name,
-    data: history.map((item) => ({
-      x: new Date(item.EventDateTimeUtc).getTime(),
-      y: Number(item[field.key]),
-    })),
-  }));
+  // UPDATED: Build chart series only when history or fields change.
+  const series = useMemo(
+    () =>
+      fields.map((field) => ({
+        name: field.name,
+        data: history.map((item) => ({
+          x: new Date(item.EventDateTimeUtc).getTime(),
+          y: Number(item[field.key]),
+        })),
+      })),
+    [fields, history]
+  );
 
-  const options: ApexOptions = {
-    chart: {
-      type: "line",
-      height: 280,
-      toolbar: { show: false },
-      zoom: { enabled: false },
-    },
-    colors: secondColor ? [color, secondColor] : [color],
-    stroke: {
-      curve: "smooth",
-      width: 3,
-    },
-    markers: {
-      size: 3,
-      hover: { size: 5 },
-    },
-    dataLabels: {
-      enabled: false,
-    },
-    xaxis: {
-      type: "datetime",
-      labels: {
-        datetimeUTC: false,
-        format: "dd MMM",
-        style: { colors: "#94a3b8", fontSize: "11px" },
+  // UPDATED: Memoize chart options instead of recreating on each render.
+  const options: ApexOptions = useMemo(
+    () => ({
+      chart: {
+        type: "line",
+        height: 280,
+        toolbar: { show: false },
+        zoom: { enabled: false },
+        animations: {
+          enabled: false,
+        },
+        redrawOnParentResize: false,
+        redrawOnWindowResize: true,
       },
-    },
-    yaxis: {
-      title: {
-        text: unit,
+
+      colors: secondColor ? [color, secondColor] : [color],
+
+      stroke: {
+        curve: "smooth",
+        width: 3,
       },
-      labels: {
-        style: { colors: "#94a3b8" },
-        formatter: (value) => value.toFixed(1),
+
+      markers: {
+        size: 0,
+        hover: { size: 5 },
       },
-    },
-    tooltip: {
-      x: {
-        format: "dd MMM yyyy, HH:mm",
+
+      dataLabels: {
+        enabled: false,
       },
-      y: {
-        formatter: (value) => `${value.toFixed(2)} ${unit}`,
+
+      xaxis: {
+        type: "datetime",
+        labels: {
+          datetimeUTC: false,
+          format: "dd MMM",
+          style: { colors: "#94a3b8", fontSize: "11px" },
+        },
       },
-    },
-    legend: {
-      show: fields.length > 1,
-      position: "top",
-      horizontalAlign: "right",
-    },
-    grid: {
-      borderColor: "#e2e8f0",
-      strokeDashArray: 4,
-    },
-  };
+
+      yaxis: {
+        title: {
+          text: unit,
+        },
+        labels: {
+          style: { colors: "#94a3b8" },
+          formatter: (value) => value.toFixed(1),
+        },
+      },
+
+      tooltip: {
+        x: {
+          format: "dd MMM yyyy, HH:mm",
+        },
+        y: {
+          formatter: (value) => `${value.toFixed(2)} ${unit}`,
+        },
+      },
+
+      legend: {
+        show: fields.length > 1,
+        position: "top",
+        horizontalAlign: "right",
+      },
+
+      grid: {
+        borderColor: "#e2e8f0",
+        strokeDashArray: 4,
+      },
+    }),
+    [color, secondColor, unit, fields]
+  );
 
   return (
     <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-      <h3 className="text-sm font-semibold text-slate-700 mb-2">{title}</h3>
+      <h3 className="text-sm font-semibold text-slate-700 mb-2">
+        {title}
+      </h3>
 
-      <Chart options={options} series={series} type="line" height={280} />
+      <Chart
+        options={options}
+        series={series}
+        type="line"
+        height={280}
+      />
     </div>
   );
-}
+});
