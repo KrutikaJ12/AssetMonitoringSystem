@@ -247,12 +247,12 @@ export default function AssetDetails({ asset }: AssetDetailsProps) {
       <section className="p-4 ">
         <AssetCluster
           assetType="battery"
-          chargePercent={44}
-          voltage={26.3}
-          current={0}
-          power={0}
-          temperature={24}
-          operatingHours={120.5}
+          chargePercent={asset.BatterySOC}
+          voltage={asset.BatteryVoltage}
+          current={asset.BatteryCurrent}
+          power={asset.BatteryPowerKW}
+          temperature={asset.BatteryTemperatureC}
+          operatingHours={asset.WorkingHours}
         />
         {/* <AdvancedFuelCluster asset={asset} /> */}
       </section>

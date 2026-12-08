@@ -15,7 +15,7 @@ async function getAssets(customerId, siteId) {
     `;
   }
 
- const result = await request.query(`
+  const result = await request.query(`
     SELECT 
       am.AssetID, 
       am.AssetCode, 
@@ -30,9 +30,19 @@ async function getAssets(customerId, siteId) {
       als.LastReceivedDateTimeUtc AS LastReportingTime,
       als.EngineHours,
       als.SpeedKph,
+
       -- TODAY'S USAGE
       ROUND(ISNULL(als.TodayWorkingMinutes, 0) / 60.0, 2) AS WorkingHours,
       ROUND(ISNULL(als.TodayIdleMinutes, 0) / 60.0, 2) AS IdleHours,
+
+      -- BATTERY LIVE DATA
+      bt.StateOfChargePercent AS BatterySOC,
+      bt.StateOfHealthPercent AS BatterySOH,
+      bt.PackVoltageV AS BatteryVoltage,
+      bt.PackCurrentA AS BatteryCurrent,
+      bt.PackPowerKW AS BatteryPowerKW,
+      bt.BatteryTemperatureC,
+      bt.EventDateTimeUtc AS BatteryLastReportingTime,
 
       -- MASTER DATA
       am.RegistrationNo, 
@@ -68,11 +78,28 @@ async function getAssets(customerId, siteId) {
       ON am.AssetID = als.AssetID
       AND am.CustomerID = als.CustomerID
 
+    OUTER APPLY (
+      SELECT TOP (1)
+        abt.StateOfChargePercent,
+        abt.StateOfHealthPercent,
+        abt.PackVoltageV,
+        abt.PackCurrentA,
+        abt.PackPowerKW,
+        abt.BatteryTemperatureC,
+        abt.EventDateTimeUtc
+      FROM AssetBatteryTelemetry abt
+      WHERE abt.AssetID = am.AssetID
+        AND abt.CustomerID = am.CustomerID
+      ORDER BY
+        abt.ReceivedDateTimeUtc DESC,
+        abt.BatteryTelemetryID DESC
+    ) bt
+
     WHERE am.CustomerID = @CustomerID
       ${siteCondition}
 
-    ORDER BY am.AssetID desc;
-`);
+    ORDER BY am.AssetID DESC;
+  `);
 
   return result.recordset;
 }
