@@ -123,6 +123,31 @@ async function getSummary(req, res, next) {
           evWarningAssets: Number(summary?.EVWarningAssets || 0),
           evCriticalFaultAssets: Number(summary?.EVCriticalFaultAssets || 0),
         },
+        batteryStatistics: {
+          batteryStatus: {
+            from0To25: Number(summary?.batteryStatistics?.SOC_0_25 || 0),
+            from25To50: Number(summary?.batteryStatistics?.SOC_25_50 || 0),
+            from50To75: Number(summary?.batteryStatistics?.SOC_50_75 || 0),
+            from75To100: Number(summary?.batteryStatistics?.SOC_75_100 || 0),
+          },
+          batteryHealth: {
+            from0To25: Number(summary?.batteryStatistics?.SOH_0_25 || 0),
+            from25To50: Number(summary?.batteryStatistics?.SOH_25_50 || 0),
+            from50To75: Number(summary?.batteryStatistics?.SOH_50_75 || 0),
+            from75To100: Number(summary?.batteryStatistics?.SOH_75_100 || 0),
+          },
+          batteryTemperature: {
+            from0To15: Number(summary?.batteryStatistics?.Temp_0_15 || 0),
+            from15To30: Number(summary?.batteryStatistics?.Temp_15_30 || 0),
+            from30To45: Number(summary?.batteryStatistics?.Temp_30_45 || 0),
+            above45: Number(summary?.batteryStatistics?.Temp_Above_45 || 0),
+          },
+          chargingStatus: {
+            charging: Number(summary?.batteryStatistics?.Charging || 0),
+            notCharging: Number(summary?.batteryStatistics?.NotCharging || 0),
+            unknown: Number(summary?.batteryStatistics?.ChargingUnknown || 0),
+          },
+        },
         assetStatus: [
           {
             status: "RUNNING",

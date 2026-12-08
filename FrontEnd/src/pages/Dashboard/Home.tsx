@@ -495,43 +495,47 @@ export default function Home() {
 
   const batteryStatusOptions: ApexOptions = {
     chart: { type: "donut" },
-    labels: [
-      "Less than 0%",
-      "0%",
-      "1 - 25%",
-      "25 - 50%",
-      "50 - 75%",
-      "Above 75%",
-    ],
+    labels: ["0 - 25%", "25 - 50%", "50 - 75%", "75 - 100%"],
     colors: ["#d1d5db", "#6b7280", "#ef4444", "#facc15", "#3b82f6", "#4ade80"],
     legend: { position: "bottom" },
   };
-  const batteryStatusSeries = [0, 0, 0, 0, 0, 0]; // API data se replace karo
+  const batteryStatistics = data?.data?.batteryStatistics;
+  const batteryStatusSeries = [
+    batteryStatistics?.batteryStatus?.from0To25 ?? 0,
+    batteryStatistics?.batteryStatus?.from25To50 ?? 0,
+    batteryStatistics?.batteryStatus?.from50To75 ?? 0,
+    batteryStatistics?.batteryStatus?.from75To100 ?? 0,
+  ];
+
+  const batteryHealthSeries = [
+    batteryStatistics?.batteryHealth?.from0To25 ?? 0,
+    batteryStatistics?.batteryHealth?.from25To50 ?? 0,
+    batteryStatistics?.batteryHealth?.from50To75 ?? 0,
+    batteryStatistics?.batteryHealth?.from75To100 ?? 0,
+  ];
+
+  const batteryTempSeries = [
+    batteryStatistics?.batteryTemperature?.from0To15 ?? 0,
+    batteryStatistics?.batteryTemperature?.from15To30 ?? 0,
+    batteryStatistics?.batteryTemperature?.from30To45 ?? 0,
+    batteryStatistics?.batteryTemperature?.above45 ?? 0,
+  ];
+
+  const currentlyCharging = batteryStatistics?.chargingStatus?.charging ?? 0;
 
   const batteryHealthOptions: ApexOptions = {
     chart: { type: "donut" },
-    labels: ["1 - 25%", "25 - 50%", "50 - 75%", "75 - 100%"],
+    labels: ["0 - 25%", "25 - 50%", "50 - 75%", "75 - 100%"],
     colors: ["#ef4444", "#8b5cf6", "#2dd4bf", "#22c55e"],
     legend: { position: "bottom" },
   };
-  const batteryHealthSeries = [0, 0, 0, 0]; // API data se replace karo
 
   const batteryTempOptions: ApexOptions = {
     chart: { type: "donut" },
-    labels: [
-      "1 To 15 °C",
-      "15 To 30 °C",
-      "30 To 45 °C",
-      "> 45 °C",
-      "0 °C",
-      "Non Reporting",
-    ],
+    labels: ["0 - 15 °C", "15 - 30 °C", "30 - 45 °C", "Above 45 °C"],
     colors: ["#4ade80", "#3b82f6", "#facc15", "#ef4444", "#6b7280", "#d1d5db"],
     legend: { position: "bottom" },
   };
-  const batteryTempSeries = [0, 1, 0, 0, 0, 0]; // API data se replace karo
-
-  const currentlyCharging = 0; // API data se replace karo
 
   /* =======================================================
      ASSET TYPE OPTIONS
@@ -768,7 +772,8 @@ export default function Home() {
       )}
 
       {/* =========== BMS TAB =========== */}
-      {(isGenericDashboard || fleetType === 2 || fleetType === 3)  && headings === "BMS" &&
+      {(isGenericDashboard || fleetType === 2 || fleetType === 3) &&
+        headings === "BMS" &&
         isWidgetVisible("batteryStats") && (
           <div className="space-y-4">
             <SectionCard title="Battery Statistics">
@@ -884,7 +889,7 @@ export default function Home() {
         )}
 
       {/* RIGHT SIDEBAR DRAWER */}
-     {isSidebarOpen && (
+      {isSidebarOpen && (
         <div className="fixed inset-0 z-[99999] overflow-hidden">
           {/* Dark Overlay Backdrop */}
           <div
