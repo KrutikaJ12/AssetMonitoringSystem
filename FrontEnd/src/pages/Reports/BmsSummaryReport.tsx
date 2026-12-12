@@ -3,6 +3,8 @@ import {
   useBmsSummaryReport,
   BmsSummaryRecord,
 } from "../../hooks/useBmsSummaryReport";
+import jsPDF from "jspdf";
+import autoTable from "jspdf-autotable";
 
 type ActiveTimePicker = "from" | "to" | null;
 
@@ -507,73 +509,151 @@ export default function BmsSummaryReport() {
     URL.revokeObjectURL(url);
   };
 
-  const handleExportPdf = () => {
-    const vehicleLabel =
-      selectedVehicle && selectedVehicle !== "ALL" ? selectedVehicle : "All";
-    const lines: string[] = [
-      `BMS Summary Report - Vehicle: ${vehicleLabel}`,
-      "--------------------------------------------------------------------------------",
-    ];
+  
+const handleExportPdf = () => {
+  if (!filteredRows || filteredRows.length === 0) {
+    alert("No data available to export.");
+    return;
+  }
 
-    filteredRows.forEach((r) => {
-      const vals = getRowValues(r);
-      lines.push(`#${r.sNo} | ${r.vehicleNo} | ${r.dateTime}`);
-      const detailLine = tableHeaders
-        .slice(3)
-        .map((h, i) => `${h}: ${vals[i + 3]}`)
-        .join(" | ");
-      lines.push(detailLine.slice(0, 140));
-    });
+  const vehicleLabel =
+    selectedVehicle && selectedVehicle !== "ALL"
+      ? selectedVehicle
+      : "All Vehicles";
 
-    const contentOps = [
-      "BT",
-      "/F1 9 Tf",
-      "36 750 Td",
-      "13 TL",
-      ...lines
-        .slice(0, 48)
-        .map((line, idx) =>
-          idx === 0
-            ? `(${escapePdfText(line)}) Tj`
-            : `T* (${escapePdfText(line)}) Tj`
-        ),
-      "ET",
-    ].join("\n");
+  const doc = new jsPDF({
+    orientation: "landscape",
+    unit: "mm",
+    format: "a4",
+  });
 
-    const objects = [
-      "1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n",
-      "2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n",
-      "3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>\nendobj\n",
-      `4 0 obj\n<< /Length ${contentOps.length} >>\nstream\n${contentOps}\nendstream\nendobj\n`,
-      "5 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>\nendobj\n",
-    ];
+  const pageWidth = doc.internal.pageSize.getWidth();
+  const pageHeight = doc.internal.pageSize.getHeight();
 
-    let pdf = "%PDF-1.4\n";
-    const offsets: number[] = [0];
-    for (const obj of objects) {
-      offsets.push(pdf.length);
-      pdf += obj;
-    }
+  // Report title
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(18);
+  doc.setTextColor(30, 41, 59);
 
-    const xrefStart = pdf.length;
-    pdf += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
-    for (let i = 1; i < offsets.length; i++) {
-      pdf += `${String(offsets[i]).padStart(10, "0")} 00000 n \n`;
-    }
-    pdf += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xrefStart}\n%%EOF`;
+  doc.text("BMS SUMMARY REPORT", pageWidth / 2, 15, {
+    align: "center",
+  });
 
-    const blob = new Blob([pdf], { type: "application/pdf" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `bms-summary-report-${
-      selectedVehicle && selectedVehicle !== "ALL" ? selectedVehicle : "all"
-    }.pdf`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
-  };
+  // Report details
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(9);
+  doc.setTextColor(80, 80, 80);
+
+  doc.text(`Vehicle: ${vehicleLabel}`, 14, 24);
+
+  doc.text(
+    `From: ${startDate} ${fromTime}    To: ${endDate} ${toTime}`,
+    14,
+    30
+  );
+
+  doc.text(
+    `Total Records: ${filteredRows.length}`,
+    pageWidth - 14,
+    24,
+    { align: "right" }
+  );
+
+  doc.text(
+    `Generated On: ${new Date().toLocaleString("en-IN")}`,
+    pageWidth - 14,
+    30,
+    { align: "right" }
+  );
+
+  // Dynamic table headers
+  const headers = [tableHeaders];
+
+  // Dynamic table rows
+  const body = filteredRows.map((row) =>
+    getRowValues(row).map((value) =>
+      value === null || value === undefined || value === ""
+        ? "-"
+        : String(value)
+    )
+  );
+
+  // PDF table
+  
+autoTable(doc, {
+  head: headers,
+  body,
+  startY: 36,
+  theme: "grid",
+
+  margin: {
+    top: 36,
+    left: 5,
+    right: 5,
+    bottom: 18,
+  },
+
+  tableWidth: "auto",
+
+  styles: {
+    font: "helvetica",
+    fontSize: 5,
+    cellPadding: 1,
+    overflow: "ellipsize",
+    valign: "middle",
+    halign: "center",
+    textColor: [51, 65, 85],
+    lineColor: [203, 213, 225],
+    lineWidth: 0.1,
+    minCellHeight: 7,
+  },
+
+  headStyles: {
+    fillColor: [255, 107, 107],
+    textColor: [255, 255, 255],
+    fontStyle: "bold",
+    fontSize: 5,
+    halign: "center",
+    valign: "middle",
+    cellPadding: 1,
+    overflow: "ellipsize",
+  },
+
+  bodyStyles: {
+    minCellHeight: 7,
+    overflow: "ellipsize",
+  },
+
+  alternateRowStyles: {
+    fillColor: [248, 250, 252],
+  },
+
+  showHead: "everyPage",
+
+  didDrawPage: (data) => {
+    doc.setFontSize(8);
+    doc.setFont("helvetica", "normal");
+    doc.setTextColor(100, 100, 100);
+
+    doc.text("BMS Summary Report", 10, pageHeight - 8);
+
+    doc.text(
+      `Page ${data.pageNumber}`,
+      pageWidth - 10,
+      pageHeight - 8,
+      { align: "right" }
+    );
+  },
+});
+
+  // Download PDF
+  const safeVehicleName = vehicleLabel.replace(
+    /[^a-zA-Z0-9-_]/g,
+    "_"
+  );
+
+  doc.save(`BMS-Summary-Report-${safeVehicleName}.pdf`);
+};
 
   return (
     <div className="flex min-h-full min-w-0 max-w-full flex-1 flex-col gap-3 overflow-x-hidden bg-slate-50 p-3 sm:p-4 text-slate-800 dark:bg-gray-950 dark:text-slate-100">
@@ -823,15 +903,15 @@ export default function BmsSummaryReport() {
       <div className="flex min-h-[320px] w-full min-w-0 max-w-full flex-1 flex-col gap-2.5 rounded-2xl border border-slate-200 bg-white p-3 sm:p-4 shadow-sm dark:border-gray-800 dark:bg-gray-900">
         <div className="flex w-full min-w-0 max-w-full flex-wrap items-center justify-between gap-2 shrink-0">
           <div className="flex items-center gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={handleExportPdf}
-              disabled={filteredRows.length === 0}
-              className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#ff6b6b] px-3.5 text-xs font-semibold text-white shadow-sm transition hover:bg-[#f25c5c] disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              <PdfIcon />
-              <span>Export PDF</span>
-            </button>
+         <button
+  type="button"
+  onClick={handleExportPdf}
+  disabled={filteredRows.length === 0}
+  className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#ff6b6b] px-3.5 text-xs font-semibold text-white shadow-sm transition hover:bg-[#f25c5c] disabled:cursor-not-allowed disabled:opacity-50"
+>
+  <PdfIcon />
+  <span>Export PDF</span>
+</button>
             <button
               type="button"
               onClick={handleExportCsv}
