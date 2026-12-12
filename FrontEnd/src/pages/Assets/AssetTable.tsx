@@ -236,7 +236,7 @@ export function AssetTable(Asset: AssetTableProps) {
             />
             <input
               type="text"
-              placeholder="Search by assets by name,category..."
+              placeholder="Search by assets by AssetNo..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               className="w-full pl-10 pr-4 py-2 rounded-lg border border-gray-300 bg-gray-50 text-sm focus:border-brand-500 focus:outline-none dark:border-gray-700 dark:bg-gray-800 dark:text-white"
@@ -289,7 +289,7 @@ export function AssetTable(Asset: AssetTableProps) {
       isHeader
       className="py-3 text-left font-medium text-gray-500 text-theme-xs dark:text-gray-400"
     >
-      Asset Code
+      Asset No.
     </TableCell>
     
     {/* Corrected Asset Type Header - Indented to align with icon + text */}
