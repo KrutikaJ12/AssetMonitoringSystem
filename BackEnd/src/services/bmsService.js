@@ -16,6 +16,7 @@ const getBMSInsights = async (assetId, customerId) => {
     cellReadings: recordsets[2] || [],
     alarms: recordsets[3] || [],
     historicalTelemetry: recordsets[4] || [],
+    temperatureReadings: recordsets[5] || [],
   };
 };
 

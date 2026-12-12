@@ -1,4 +1,3 @@
-
 import React, {
   memo,
   useState,
@@ -93,13 +92,20 @@ interface HistoricalTelemetry {
   ChargingPowerKW: number;
   CycleCount: number;
 }
-
+interface TemperatureReading {
+  BatteryTelemetryID: string;
+  BatteryID: string;
+  TemperatureSensorNo: number;
+  TemperatureC: number;
+  EventDateTimeUtc: string;
+}
 interface BmsApiData {
   batteryInfo: BatteryInfo | null;
   liveTelemetry: LiveTelemetry | null;
   cellReadings: CellReading[];
   alarms: unknown[];
   historicalTelemetry: HistoricalTelemetry[];
+  temperatureReadings: TemperatureReading[];
 }
 
 function formatDate(date: string | null | undefined) {
@@ -145,34 +151,22 @@ const TREND_FIELDS: Record<TrendTabType, TrendField[]> = {
     { name: "SOC", key: "StateOfChargePercent" },
     { name: "SOH", key: "StateOfHealthPercent" },
   ],
-  voltage: [
-    { name: "Voltage", key: "PackVoltageV" },
-  ],
-  current: [
-    { name: "Current", key: "PackCurrentA" },
-  ],
-  temperature: [
-    { name: "Temperature", key: "BatteryTemperatureC" },
-  ],
+  voltage: [{ name: "Voltage", key: "PackVoltageV" }],
+  current: [{ name: "Current", key: "PackCurrentA" }],
+  temperature: [{ name: "Temperature", key: "BatteryTemperatureC" }],
 };
 
 export default function BmsPage() {
   const [activeTab, setActiveTab] = useState<TabType>("location");
   const [threshold, setThreshold] = useState<number>(0.5);
-  const [activeTrendTab, setActiveTrendTab] =
-    useState<TrendTabType>("soc");
+  const [activeTrendTab, setActiveTrendTab] = useState<TrendTabType>("soc");
 
   // UPDATED: Separate chart visibility state.
   const [showTrendChart, setShowTrendChart] = useState(false);
 
   const assetId = new URLSearchParams(window.location.search).get("vehicleId");
 
-  const {
-    data: response,
-    isLoading,
-    isError,
-    error,
-  } = useGetBmsData(assetId);
+  const { data: response, isLoading, isError, error } = useGetBmsData(assetId);
 
   /*
    * Supports both response shapes:
@@ -243,6 +237,32 @@ export default function BmsPage() {
   const telemetry = apiData?.liveTelemetry;
   const cells = apiData?.cellReadings ?? [];
   const history = apiData?.historicalTelemetry ?? [];
+  const temperatures = apiData?.temperatureReadings ?? [];
+  const temperatureValues = temperatures
+    .map((sensor) => sensor.TemperatureC)
+    .filter((value) => typeof value === "number" && Number.isFinite(value));
+
+  const minTemperature = temperatureValues.length
+    ? Math.min(...temperatureValues)
+    : null;
+
+  const maxTemperature = temperatureValues.length
+    ? Math.max(...temperatureValues)
+    : null;
+  const cellVoltageValues = cells
+    .map((cell) => cell.CellVoltageV)
+    .filter(
+      (value): value is number =>
+        typeof value === "number" && Number.isFinite(value),
+    );
+
+  const minCellVoltage = cellVoltageValues.length
+    ? Math.min(...cellVoltageValues)
+    : 0;
+
+  const maxCellVoltage = cellVoltageValues.length
+    ? Math.max(...cellVoltageValues)
+    : 0;
 
   if (!battery || !telemetry) {
     return (
@@ -304,12 +324,12 @@ export default function BmsPage() {
     .map((cell) => Number(cell.CellVoltageV))
     .filter(Number.isFinite);
 
-  const maxCellVoltage =
+  const minCellVoltageReading =
     cellVoltages.length > 0
       ? Math.max(...cellVoltages)
       : telemetry.CellVoltageMaxV;
 
-  const minCellVoltage =
+  const maxCellVoltageReading =
     cellVoltages.length > 0
       ? Math.min(...cellVoltages)
       : telemetry.CellVoltageMinV;
@@ -802,7 +822,7 @@ export default function BmsPage() {
               </>
             )}
 
-            {activeTab === "cells" && (
+            {/* {activeTab === "cells" && (
               <div className="rounded-lg border border-slate-200 p-4">
                 <h3 className="text-xs font-semibold text-slate-700 mb-3">
                   Individual Cell Voltages & Temperatures
@@ -843,6 +863,148 @@ export default function BmsPage() {
                   </p>
                 )}
               </div>
+            )} */}
+
+            {activeTab === "cells" && (
+              <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
+                {/* Cell Voltages */}
+                <div className="rounded-lg border border-slate-200 bg-white p-4">
+                  <div className="flex items-center justify-between mb-3">
+                    <h3 className="text-sm font-semibold text-slate-700">
+                      Cell Voltages
+                    </h3>
+                    <span className="text-xs text-slate-400">
+                      Latest snapshot
+                    </span>
+                  </div>
+                  <div className="mb-4 flex flex-wrap items-center gap-4 text-sm">
+                    <span>
+                      Min: <strong>{minCellVoltage.toFixed(3)} V</strong>
+                    </span>
+
+                    <span>
+                      Max: <strong>{maxCellVoltage.toFixed(3)} V</strong>
+                    </span>
+
+                    {/* <span>
+                      ΔV: <strong>{cellVoltageDelta.toFixed(3)} V</strong>
+                    </span> */}
+                  </div>
+                  {/* Existing cell voltage readings go here */}
+
+                  <div className="flex gap-3 overflow-x-auto pb-3">
+                    {cells.map((cell) => {
+                      const fillPercentage = Math.min(
+                        Math.max((cell.CellVoltageV / 4.2) * 100, 0),
+                        100,
+                      );
+                      // const fillPercentage = getFillPercentage(
+                      //   cell.CellVoltageV,
+                      //   minCellVoltageReading,
+                      //   maxCellVoltageReading,
+                      // );
+                      const fillColor =
+                        cell.CellVoltageV === 0
+                          ? "bg-orange-500"
+                          : "bg-emerald-500";
+
+                      return (
+                        <div
+                          key={cell.CellNo}
+                          className="flex min-w-[64px] flex-col items-center rounded-2xl bg-gray-100 px-3 py-3 dark:bg-gray-800"
+                        >
+                          <span className="mb-3 text-xs font-medium text-gray-600 dark:text-gray-300">
+                            {cell.CellVoltageV.toFixed(3)}
+                          </span>
+
+                          <div className="relative  h-28 w-4 items-end overflow-hidden rounded-full bg-emerald-100 dark:bg-emerald-950">
+                            <div
+                              className={`absolute bottom-0 left-0 w-full rounded-full ${fillColor} transition-all`}
+                              style={{ height: `${fillPercentage}%` }}
+                            />
+                          </div>
+
+                          <span className="mt-3 text-xs font-medium text-gray-600 dark:text-gray-300">
+                            C{String(cell.CellNo).padStart(2, "0")}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Cell Temperatures */}
+                <div className="rounded-lg border border-slate-200 bg-white p-4">
+                  <div className="flex items-center justify-between mb-3">
+                    <h3 className="text-sm font-semibold text-slate-700">
+                      Cell Temperatures
+                    </h3>
+                    <span className="text-xs text-slate-400">
+                      Latest snapshot
+                    </span>
+                  </div>
+                  <div className="mb-4 flex flex-wrap items-center gap-4 text-sm">
+                    <span>
+                      Min:{" "}
+                      <strong>
+                        {minTemperature !== null
+                          ? `${minTemperature.toFixed(1)} °C`
+                          : "--"}
+                      </strong>
+                    </span>
+
+                    <span>
+                      Max:{" "}
+                      <strong>
+                        {maxTemperature !== null
+                          ? `${maxTemperature.toFixed(1)} °C`
+                          : "--"}
+                      </strong>
+                    </span>
+                  </div>
+                  {/* Existing temperature readings go here */}
+
+                  <div className="flex gap-3 overflow-x-auto pb-3">
+                    {temperatures.map((sensor) => {
+                      const fillPercentage = Math.min(
+                        100,
+                        Math.max(0, (sensor.TemperatureC / 40) * 100),
+                      );
+                      const fillColor =
+                        sensor.TemperatureC >= 35
+                          ? "bg-red-500"
+                          : sensor.TemperatureC >= 30
+                            ? "bg-orange-500"
+                            : "bg-emerald-500";
+                      return (
+                        <div
+                          key={sensor.TemperatureSensorNo}
+                          className="flex min-w-[64px] flex-col items-center rounded-2xl bg-gray-100 px-3 py-3 dark:bg-gray-800"
+                        >
+                          <span className="mb-3 text-xs font-medium text-gray-600 dark:text-gray-300">
+                            {sensor.TemperatureC.toFixed(1)}
+                          </span>
+
+                          <div className="flex h-28 w-4 items-end overflow-hidden rounded-full bg-blue-100 dark:bg-blue-950">
+                            <div
+                              className={`w-full rounded-full ${fillColor} transition-all`}
+                              style={{ height: `${fillPercentage}%` }}
+                            />
+                          </div>
+
+                          <span className="mt-3 text-xs font-medium text-gray-600 dark:text-gray-300">
+                            T
+                            {String(sensor.TemperatureSensorNo).padStart(
+                              2,
+                              "0",
+                            )}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
             )}
           </div>
         </div>
@@ -853,6 +1015,11 @@ export default function BmsPage() {
 
 /* --- Sub-components --- */
 
+const getFillPercentage = (value: number, min: number, max: number) => {
+  if (max === min) return 100;
+
+  return Math.min(100, Math.max(0, ((value - min) / (max - min)) * 100));
+};
 function MetricCard({
   title,
   value,
@@ -891,7 +1058,6 @@ function SummaryHighlightCard({
 
 // TrendField is declared above BmsPage so the field definitions stay stable.
 
-
 // UPDATED: Memoized chart with memoized data/options and deferred mount.
 const BmsTrendChart = memo(function BmsTrendChart({
   title,
@@ -918,7 +1084,7 @@ const BmsTrendChart = memo(function BmsTrendChart({
           y: Number(item[field.key]),
         })),
       })),
-    [fields, history]
+    [fields, history],
   );
 
   // UPDATED: Memoize chart options instead of recreating on each render.
@@ -991,21 +1157,14 @@ const BmsTrendChart = memo(function BmsTrendChart({
         strokeDashArray: 4,
       },
     }),
-    [color, secondColor, unit, fields]
+    [color, secondColor, unit, fields],
   );
 
   return (
     <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-      <h3 className="text-sm font-semibold text-slate-700 mb-2">
-        {title}
-      </h3>
+      <h3 className="text-sm font-semibold text-slate-700 mb-2">{title}</h3>
 
-      <Chart
-        options={options}
-        series={series}
-        type="line"
-        height={280}
-      />
+      <Chart options={options} series={series} type="line" height={280} />
     </div>
   );
 });
