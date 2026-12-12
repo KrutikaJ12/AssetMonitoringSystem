@@ -1,179 +1,234 @@
-const { sql, getPool } = require("../config/db");
+const sql = require("mssql");
+const { getPool } = require("../config/db");
 
-function resolveCustomerId(auth, user, queryCustomerId) {
-  const candidates = [
-    auth?.customerId,
-    auth?.CustomerID,
-    user?.CustomerID,
-    user?.customerId,
-    user?.customerID,
-    queryCustomerId,
-  ];
+function resolveCustomerId({ auth, user, query }) {
+  const raw =
+    user?.CustomerID ??
+    user?.customer_id ??
+    user?.customerId ??
+    auth?.CustomerID ??
+    auth?.customerId ??
+    query?.customerId;
 
-  for (const val of candidates) {
-    if (val !== null && val !== undefined && String(val).trim() !== "") {
-      const num = Number(val);
-      if (!Number.isNaN(num) && num > 0) {
-        return num;
-      }
-    }
+  const customerId = Number(raw);
+  if (!Number.isSafeInteger(customerId) || customerId <= 0) {
+    const error = new Error("CustomerID claim is missing or invalid.");
+    error.statusCode = 401;
+    error.code = "INVALID_CUSTOMER_CLAIM";
+    throw error;
   }
 
-  
-
-  return 1;
+  return customerId;
 }
 
-function toSqlDateTimeString(value, isEndOfDay = false) {
-  if (!value || String(value).trim() === "") return null;
-  let str = String(value).trim();
-
-  if (/^\d{4}-\d{2}-\d{2}$/.test(str)) {
-    str = `${str}T${isEndOfDay ? "23:59:59.999" : "00:00:00.000"}`;
+function parseOptionalId(val) {
+  if (val === undefined || val === null || String(val).trim() === "") {
+    return null;
   }
-
-  // Strip trailing Z or timezone offset so local wall-clock time is preserved for SQL DATETIME/DATETIME2
-  const cleaned = str.replace(/(Z|[+-]\d{2}:?\d{2})$/i, "").replace("T", " ");
-  const parts = cleaned.split(" ");
-  const datePart = parts[0];
-  let timePart = parts[1] || (isEndOfDay ? "23:59:59.999" : "00:00:00.000");
-
-  if (/^\d{2}:\d{2}$/.test(timePart)) {
-    timePart = `${timePart}:${isEndOfDay ? "59.999" : "00.000"}`;
-  } else if (/^\d{2}:\d{2}:\d{2}$/.test(timePart)) {
-    timePart = `${timePart}.${isEndOfDay ? "999" : "000"}`;
-  }
-
-  const sqlDt = `${datePart} ${timePart}`;
-  const check = new Date(sqlDt.replace(" ", "T"));
-  return Number.isNaN(check.getTime()) ? null : sqlDt;
+  const num = Number(val);
+  return Number.isSafeInteger(num) && num > 0 ? num : null;
 }
 
-function applyCommonFilters(request, sqlQuery, query = {}) {
-  let updatedQuery = sqlQuery;
+function parseOptionalString(val, maxLen = 100) {
+  if (val === undefined || val === null) return null;
+  const str = String(val).trim();
+  return str ? str.slice(0, maxLen) : null;
+}
 
-  if (query.vehicleNo && String(query.vehicleNo).trim() !== "") {
-    const vehicleTerm = `%${String(query.vehicleNo).trim()}%`;
-    request.input("VehicleNo", sql.NVarChar(50), vehicleTerm);
-    updatedQuery +=
-      " AND ([VehicleNo] LIKE @VehicleNo OR [DeviceIMEI] LIKE @VehicleNo)";
+function toSqlDate(val, fallback) {
+  if (!val) return fallback;
+  const str = String(val).trim();
+  const datePart = str.includes("T") ? str.split("T")[0] : str.split(" ")[0];
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(datePart)) {
+    return fallback;
   }
+  return new Date(`${datePart}T00:00:00.000Z`);
+}
 
-  if (query.deviceImei && String(query.deviceImei).trim() !== "") {
-    request.input(
-      "DeviceIMEI",
-      sql.VarChar(30),
-      `%${String(query.deviceImei).trim()}%`
-    );
-    updatedQuery += " AND [DeviceIMEI] LIKE @DeviceIMEI";
+function parseOptionalDateTime(val) {
+  if (val === undefined || val === null || String(val).trim() === "") {
+    return null;
   }
+  const d = new Date(String(val).trim());
+  return Number.isNaN(d.getTime()) ? null : d;
+}
 
-  const fromSql = toSqlDateTimeString(query.fromDate, false);
-  if (fromSql) {
-    request.input("FromDate", sql.VarChar(30), fromSql);
-    updatedQuery += " AND [LastContact] >= CAST(@FromDate AS DATETIME2)";
-  }
+function toNumOrNull(val) {
+  if (val === null || val === undefined || val === "") return null;
+  const n = Number(val);
+  return Number.isFinite(n) ? n : null;
+}
 
-  const toSql = toSqlDateTimeString(query.toDate, true);
-  if (toSql) {
-    request.input("ToDate", sql.VarChar(30), toSql);
-    updatedQuery += " AND [LastContact] <= CAST(@ToDate AS DATETIME2)";
-  }
+function mapSummaryRow(row) {
+  const reportDate = row.ReportDate ?? null;
+  const minCellV = toNumOrNull(row.MinCellVoltageV ?? row.MinCellVoltage);
+  const maxCellV = toNumOrNull(row.MaxCellVoltageV ?? row.MaxCellVoltage);
+  const avgCellV = toNumOrNull(row.AvgCellVoltageV ?? row.AvgCellVoltage);
+  const deltaCellV = toNumOrNull(row.CellVoltageDeltaV);
+  const minCellT = toNumOrNull(row.MinCellTempC ?? row.MinCellTemperature);
+  const maxCellT = toNumOrNull(row.MaxCellTempC ?? row.MaxCellTemperature);
+  const avgCellT = toNumOrNull(row.AvgCellTempC ?? row.AvgCellTemperature);
 
-  return updatedQuery;
+  const vehicleNo =
+    row.VehicleNo != null && String(row.VehicleNo).trim() !== ""
+      ? String(row.VehicleNo).trim().replace(/^asset\s*#?\s*/i, "")
+      : row.AssetID != null
+      ? String(row.AssetID)
+      : null;
+
+  return {
+    CustomerID: row.CustomerID ?? null,
+    AssetID: row.AssetID ?? null,
+    BatteryID: row.BatteryID ?? null,
+    VehicleNo: vehicleNo,
+    LastContact: reportDate,
+    ReportDate: reportDate,
+    TelemetryCount: toNumOrNull(row.TelemetryCount) ?? 0,
+    MinCellVoltage: minCellV,
+    MaxCellVoltage: maxCellV,
+    AvgCellVoltage: avgCellV,
+    CellVoltageDeltaV: deltaCellV,
+    MinCellTempC: minCellT,
+    MaxCellTempC: maxCellT,
+    AvgCellTempC: avgCellT,
+    MinCellTemperature: minCellT,
+    MaxCellTemperature: maxCellT,
+    AvgCellTemperature: avgCellT,
+    AlarmCount: toNumOrNull(row.AlarmCount) ?? 0,
+    HighSeverityAlarmCount: toNumOrNull(row.HighSeverityAlarmCount) ?? 0,
+    AlarmCodes: row.AlarmCodes ?? null,
+    TotalRows: toNumOrNull(row.TotalRows) ?? 0,
+  };
 }
 
 async function fetchBmsSummaryReport({ auth, user, query = {} }) {
-  const customerId = resolveCustomerId(auth, user, query.customerId);
-  const pool = getPool();
+  const customerId = resolveCustomerId({ auth, user, query });
+  const pool = await getPool();
   const request = pool.request();
-  request.input("CustomerID", sql.Int, customerId);
 
-  let sqlQuery = `
-    SELECT
-      [BmsSummaryId],
-      [CustomerID],
-      [AssetID],
-      [VehicleNo],
-      [DeviceIMEI],
-      [LastContact],
-      [Label],
-      [Manufacturer],
-      [ProductionDate],
-      [BatteryType],
-      [Capacity],
-      [Rating],
-      [BatteryTemperature],
-      [BmsCurrent],
-      [CellTemperatureArray],
-      [CellVoltageArray],
-      [PackVoltage],
-      [StateOfCharge],
-      [BatteryChargingStatus],
-      [BatteryFaultClass],
-      [BatterySerialNumber],
-      [BatteryStringLossStatus],
-      [BatteryStringReady],
-      [BmsSerialNumber],
-      [MaxCellTemperature],
-      [MaxCellVoltage],
-      [MinCellTemperature],
-      [MinCellVoltage],
-      [ProtocolVersion],
-      [CreatedDate]
-    FROM [AssetsDB].[dbo].[BmsSummaryReport]
-    WHERE [CustomerID] = @CustomerID
-  `;
+  const now = new Date();
+  const defaultDate = new Date(
+    Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate())
+  );
 
-  sqlQuery = applyCommonFilters(request, sqlQuery, query);
-  sqlQuery += " ORDER BY [LastContact] DESC, [BmsSummaryId] DESC;";
+  const fromDate = toSqlDate(query.fromDate, defaultDate);
+  const toDate = toSqlDate(query.toDate, defaultDate);
 
-  const result = await request.query(sqlQuery);
-  return result.recordset;
+  const rawVehicle = parseOptionalString(query.vehicleNo, 100);
+  const extractedAssetFromVehicle = rawVehicle
+    ? rawVehicle.replace(/^asset\s*#?\s*/i, "").trim()
+    : null;
+
+  const assetId =
+    parseOptionalId(query.assetId) ?? parseOptionalId(extractedAssetFromVehicle);
+
+  const searchParts = [
+    parseOptionalString(query.search, 100),
+    !assetId ? rawVehicle : null,
+    parseOptionalString(query.deviceImei, 100),
+  ].filter(Boolean);
+
+  const search =
+    searchParts.length > 0 ? searchParts.join(" ").slice(0, 100) : null;
+
+  const rawPage = Number(query.pageNumber);
+  const rawSize = Number(query.pageSize);
+  const pageNumber = Number.isSafeInteger(rawPage) && rawPage > 0 ? rawPage : 1;
+  const pageSize =
+    Number.isSafeInteger(rawSize) && rawSize > 0 ? Math.min(rawSize, 200) : 50;
+
+  const allowedSortCols = new Set([
+    "ReportDate",
+    "AssetID",
+    "AlarmCount",
+    "MaxCellTempC",
+  ]);
+  const sortBy = allowedSortCols.has(String(query.sortBy))
+    ? String(query.sortBy)
+    : "ReportDate";
+  const sortDirection =
+    String(query.sortDirection || "DESC").toUpperCase() === "ASC"
+      ? "ASC"
+      : "DESC";
+
+  request.input("CustomerID", sql.BigInt, customerId);
+  request.input("FromDate", sql.Date, fromDate);
+  request.input("ToDate", sql.Date, toDate);
+  request.input("AssetID", sql.BigInt, assetId);
+  request.input("Search", sql.NVarChar(100), search);
+  request.input("PageNumber", sql.Int, pageNumber);
+  request.input("PageSize", sql.Int, pageSize);
+  request.input("SortBy", sql.NVarChar(30), sortBy);
+  request.input("SortDirection", sql.NVarChar(4), sortDirection);
+
+  const result = await request.execute("dbo.usp_Report_BmsSummaryReport");
+  const reportRows = result.recordsets?.[0] ?? [];
+ console.log("Report", reportRows);
+  return reportRows.map(mapSummaryRow);
 }
 
 async function fetchBmsCellReport({ auth, user, query = {} }) {
-  const customerId = resolveCustomerId(auth, user, query.customerId);
-  const pool = getPool();
+  const customerId = resolveCustomerId({ auth, user, query });
+  const pool = await getPool();
   const request = pool.request();
-  request.input("CustomerID", sql.Int, customerId);
 
-  let sqlQuery = `
-    SELECT
-      [BmsCellId],
-      [BmsSummaryId],
-      [CustomerID],
-      [AssetID],
-      [VehicleNo],
-      [DeviceIMEI],
-      [LastContact],
-      [CellIndex],
-      [CellLabel],
-      [CellVoltage],
-      [CellTemperature],
-      [IsCellBalancing],
-      [CellStatus],
-      [BmsSerialNumber],
-      [CreatedDate]
-    FROM [AssetsDB].[dbo].[BmsCellReport]
-    WHERE [CustomerID] = @CustomerID
+  const assetId = parseOptionalId(query.assetId);
+  const batteryId = parseOptionalId(query.batteryId);
+  const batteryTelemetryId = parseOptionalId(query.batteryTelemetryId);
+  const fromDateTime = parseOptionalDateTime(query.fromDate);
+  const toDateTime = parseOptionalDateTime(query.toDate);
+  const vehicleNo = parseOptionalString(query.vehicleNo, 100);
+  const deviceImei = parseOptionalString(query.deviceImei, 100);
+
+  request.input("CustomerID", sql.BigInt, customerId);
+  request.input("AssetID", sql.BigInt, assetId);
+  request.input("BatteryID", sql.BigInt, batteryId);
+  request.input("BatteryTelemetryID", sql.BigInt, batteryTelemetryId);
+  request.input("FromDateTime", sql.DateTime2, fromDateTime);
+  request.input("ToDateTime", sql.DateTime2, toDateTime);
+  request.input("VehicleNo", sql.NVarChar(100), vehicleNo);
+  request.input("DeviceIMEI", sql.NVarChar(100), deviceImei);
+
+  const cellQuery = `
+    SELECT TOP 500
+      c.CellReadingID,
+      c.BatteryTelemetryID,
+      c.CustomerID,
+      c.AssetID,
+      c.BatteryID,
+      c.CellNo,
+      c.CellVoltageV,
+      c.CellTemperatureC,
+      t.EventDateTimeUtc
+    FROM dbo.AssetBatteryCellReading AS c
+    INNER JOIN dbo.AssetBatteryTelemetry AS t
+      ON t.BatteryTelemetryID = c.BatteryTelemetryID
+    WHERE c.CustomerID = @CustomerID
+      AND (@AssetID IS NULL OR c.AssetID = @AssetID)
+      AND (@BatteryID IS NULL OR c.BatteryID = @BatteryID)
+      AND (@BatteryTelemetryID IS NULL OR c.BatteryTelemetryID = @BatteryTelemetryID)
+      AND (@FromDateTime IS NULL OR t.EventDateTimeUtc >= @FromDateTime)
+      AND (@ToDateTime IS NULL OR t.EventDateTimeUtc <= @ToDateTime)
+      AND (@VehicleNo IS NULL OR CAST(c.AssetID AS NVARCHAR(50)) LIKE N'%' + @VehicleNo + N'%')
+      AND (@DeviceIMEI IS NULL OR CAST(c.BatteryID AS NVARCHAR(50)) LIKE N'%' + @DeviceIMEI + N'%')
+    ORDER BY t.EventDateTimeUtc DESC, c.CellNo ASC
   `;
 
-  if (
-    query.bmsSummaryId !== undefined &&
-    query.bmsSummaryId !== null &&
-    String(query.bmsSummaryId).trim() !== "" &&
-    !Number.isNaN(Number(query.bmsSummaryId))
-  ) {
-    request.input("BmsSummaryId", sql.BigInt, Number(query.bmsSummaryId));
-    sqlQuery += " AND [BmsSummaryId] = @BmsSummaryId";
-  }
+  const result = await request.query(cellQuery);
+  const rows = result.recordset ?? [];
 
-  sqlQuery = applyCommonFilters(request, sqlQuery, query);
-  sqlQuery += " ORDER BY [LastContact] DESC, [CellIndex] ASC;";
-
-  const result = await request.query(sqlQuery);
-  return result.recordset;
+  return {
+    cellReadings: rows,
+    temperatureReadings: rows.map((r) => ({
+      CellReadingID: r.CellReadingID,
+      BatteryTelemetryID: r.BatteryTelemetryID,
+      AssetID: r.AssetID,
+      BatteryID: r.BatteryID,
+      CellNo: r.CellNo,
+      CellTemperatureC: r.CellTemperatureC,
+      EventDateTimeUtc: r.EventDateTimeUtc,
+    })),
+  };
 }
 
 module.exports = {

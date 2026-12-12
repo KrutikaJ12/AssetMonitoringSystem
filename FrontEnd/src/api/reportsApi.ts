@@ -60,3 +60,65 @@ export const getAssetReportDetail = (params: {
         params,
     });
 };
+
+// =====================================================
+// BmsCellReport
+// =====================================================
+export const getBmsCellReport = (params: {
+    vehicleNo?: string;
+    deviceImei?: string;
+    assetId?: number | string;
+    batteryId?: number | string;
+    batteryTelemetryId?: number | string;
+    fromDate?: string;
+    toDate?: string;
+    customerId?: number | string;
+} = {}) => {
+    const cleanParams: Record<string, string | number> = {};
+
+    Object.entries(params).forEach(([key, value]) => {
+        if (value !== undefined && value !== null && String(value).trim() !== "") {
+            cleanParams[key] = value;
+        }
+    });
+
+    return httpRequest({
+        url: "/reports/bms-cell",
+        method: HttpMethods.GET,
+        params: cleanParams,
+    });
+};
+
+
+// =====================================================
+// BmsSummaryReport
+// =====================================================
+export interface BmsSummaryReportParams {
+    vehicleNo?: string;
+    deviceImei?: string;
+    assetId?: number | string;
+    fromDate?: string;
+    toDate?: string;
+    search?: string;
+    pageNumber?: number;
+    pageSize?: number;
+    sortBy?: string;
+    sortDirection?: "ASC" | "DESC" | "asc" | "desc";
+    customerId?: number | string;
+}
+
+export const getBmsSummaryReport = (params: BmsSummaryReportParams = {}) => {
+    const cleanParams: Record<string, string | number> = {};
+
+    Object.entries(params).forEach(([key, value]) => {
+        if (value !== undefined && value !== null && String(value).trim() !== "") {
+            cleanParams[key] = value;
+        }
+    });
+
+    return httpRequest({
+        url: "/reports/bms-summary",
+        method: HttpMethods.GET,
+        params: cleanParams,
+    });
+};

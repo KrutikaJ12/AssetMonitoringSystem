@@ -1,121 +1,59 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  useBmsSummaryReport,
+  BmsSummaryRecord,
+} from "../../hooks/useBmsSummaryReport";
 
 type ActiveTimePicker = "from" | "to" | null;
 
 interface BmsReportRow {
   sNo: number;
+  assetId: string | number;
   vehicleNo: string;
-  lastContact: string;
-  label: string;
-  manufacturer: string;
-  productionDate: string;
-  batteryType: string;
-  capacity: string;
-  rating: string;
-  batteryTemperature: string | number;
-  bmsCurrent: string | number;
-  cellTemperatureArray: string;
-  cellVoltageArray: string;
-  packVoltage: string | number;
-  stateOfCharge: string | number;
-  batteryChargingStatus: string | number;
-  batteryFaultClass: string | number;
-  batterySerialNumber: string;
-  batteryStringLossStatus: string | number;
-  batteryStringReady: string | number;
-  bmsSerialNumber: string;
-  maxCellTemperature: string | number;
-  maxCellVoltage: string | number;
-  minCellTemperature: string | number;
+  dateTime: string;
+  telemetryCount: string | number;
   minCellVoltage: string | number;
-  protocolVersion: string;
-}
-
-interface ApiBmsSummaryRecord {
-  BmsSummaryId?: number;
-  CustomerID?: number;
-  AssetID?: number | string | null;
-  VehicleNo?: string | null;
-  DeviceIMEI?: string | null;
-  LastContact?: string | null;
-  Label?: string | null;
-  Manufacturer?: string | null;
-  ProductionDate?: string | null;
-  BatteryType?: string | null;
-  Capacity?: string | number | null;
-  Rating?: string | number | null;
-  BatteryTemperature?: number | string | null;
-  BmsCurrent?: number | string | null;
-  CellTemperatureArray?: string | null;
-  CellVoltageArray?: string | null;
-  PackVoltage?: number | string | null;
-  StateOfCharge?: number | string | null;
-  BatteryChargingStatus?: number | string | null;
-  BatteryFaultClass?: number | string | null;
-  BatterySerialNumber?: string | null;
-  BatteryStringLossStatus?: number | string | null;
-  BatteryStringReady?: number | string | null;
-  BmsSerialNumber?: string | null;
-  MaxCellTemperature?: number | string | null;
-  MaxCellVoltage?: number | string | null;
-  MinCellTemperature?: number | string | null;
-  MinCellVoltage?: number | string | null;
-  ProtocolVersion?: string | null;
+  maxCellVoltage: string | number;
+  avgCellVoltage: string | number;
+  cellVoltageDeltaV: string | number;
+  minCellTemperature: string | number;
+  maxCellTemperature: string | number;
+  avgCellTemperature: string | number;
+  alarmCount: string | number;
+  highSeverityAlarmCount: string | number;
+  alarmCodes: string;
 }
 
 type ParameterOption =
-  | "Label"
-  | "Manufacturer"
-  | "Production Date"
-  | "Battery Type"
-  | "Capacity"
-  | "Rating"
-  | "Battery Temperature"
-  | "Bms Current"
-  | "Cell Temperature Array"
-  | "Cell Voltage Array"
-  | "Pack Voltage"
-  | "State Of Charge"
-  | "Battery Charging Status"
-  | "Battery Fault Class"
-  | "Battery Serial Number"
-  | "Battery String Loss Status"
-  | "Battery String Ready"
-  | "Bms Serial Number"
-  | "Max Cell Temperature"
-  | "Max Cell Voltage"
-  | "Min Cell Temperature"
+  | "Asset ID"
+  | "Telemetry Count"
   | "Min Cell Voltage"
-  | "Protocol Version";
+  | "Max Cell Voltage"
+  | "Avg Cell Voltage"
+  | "Cell Voltage Delta"
+  | "Min Cell Temperature"
+  | "Max Cell Temperature"
+  | "Avg Cell Temperature"
+  | "Alarm Count"
+  | "High Severity Alarms"
+  | "Alarm Codes";
 
 const PARAMETER_OPTIONS: ParameterOption[] = [
-  "Label",
-  "Manufacturer",
-  "Production Date",
-  "Battery Type",
-  "Capacity",
-  "Rating",
-  "Battery Temperature",
-  "Bms Current",
-  "Cell Temperature Array",
-  "Cell Voltage Array",
-  "Pack Voltage",
-  "State Of Charge",
-  "Battery Charging Status",
-  "Battery Fault Class",
-  "Battery Serial Number",
-  "Battery String Loss Status",
-  "Battery String Ready",
-  "Bms Serial Number",
-  "Max Cell Temperature",
-  "Max Cell Voltage",
-  "Min Cell Temperature",
+  "Asset ID",
+  "Telemetry Count",
   "Min Cell Voltage",
-  "Protocol Version",
+  "Max Cell Voltage",
+  "Avg Cell Voltage",
+  "Cell Voltage Delta",
+  "Min Cell Temperature",
+  "Max Cell Temperature",
+  "Avg Cell Temperature",
+  "Alarm Count",
+  "High Severity Alarms",
+  "Alarm Codes",
 ];
 
-const FALLBACK_VEHICLES = ["MH04AB1234", "MH12CD5678"];
-const DEFAULT_DATE = "2026-11-29";
+const DEFAULT_DATE = "2026-12-11";
 
 const TIME_SLOTS: string[] = Array.from({ length: 48 }, (_, idx) => {
   const totalMinutes = idx * 30;
@@ -124,40 +62,34 @@ const TIME_SLOTS: string[] = Array.from({ length: 48 }, (_, idx) => {
   return `${hh}:${mm}`;
 });
 
-const rawApiBase =
-  (import.meta as unknown as { env?: Record<string, string> }).env
-    ?.VITE_API_BASE_URL ||
-  (import.meta as unknown as { env?: Record<string, string> }).env
-    ?.VITE_API_URL ||
-  "http://localhost:5000";
+function formatDateTimeCombined(
+  raw?: string | null,
+  fallbackRange?: string
+): string {
+  if (!raw) return fallbackRange ? `- (${fallbackRange})` : "-";
 
-const API_BASE_URL = rawApiBase.replace(/\/+$/, "").replace(/\/api$/, "");
+  const str = String(raw);
+  const d = new Date(str);
+  if (Number.isNaN(d.getTime())) {
+    return fallbackRange ? `${str} (${fallbackRange})` : str;
+  }
 
-function getAuthToken(): string {
-  return (
-    localStorage.getItem("accessToken") ||
-    localStorage.getItem("token") ||
-    localStorage.getItem("authToken") ||
-    ""
-  );
-}
-
-function buildAuthHeaders(): HeadersInit {
-  const token = getAuthToken();
-  return token ? { Authorization: `Bearer ${token}` } : {};
-}
-
-function formatDisplayDateTime(raw?: string | null): string {
-  if (!raw) return "-";
-  const d = new Date(raw);
-  if (Number.isNaN(d.getTime())) return String(raw);
   const dd = String(d.getDate()).padStart(2, "0");
   const mm = String(d.getMonth() + 1).padStart(2, "0");
   const yyyy = d.getFullYear();
-  const hh = String(d.getHours()).padStart(2, "0");
-  const min = String(d.getMinutes()).padStart(2, "0");
-  const ss = String(d.getSeconds()).padStart(2, "0");
-  return `${dd}-${mm}-${yyyy} ${hh}:${min}:${ss}`;
+  const datePart = `${dd}-${mm}-${yyyy}`;
+
+  const hasTimePart = str.includes("T") || /\d{2}:\d{2}(:\d{2})?/.test(str);
+  if (hasTimePart) {
+    const hh = String(d.getHours()).padStart(2, "0");
+    const min = String(d.getMinutes()).padStart(2, "0");
+    const ss = String(d.getSeconds()).padStart(2, "0");
+    if (hh !== "00" || min !== "00" || ss !== "00") {
+      return `${datePart} ${hh}:${min}:${ss}`;
+    }
+  }
+
+  return fallbackRange ? `${datePart} (${fallbackRange})` : datePart;
 }
 
 function strOrDash(val?: string | number | null): string {
@@ -175,64 +107,56 @@ function numOrDash(val?: number | string | null): string | number {
   return Number.isNaN(n) ? String(val) : n;
 }
 
-function mapApiSummaryToRows(records: ApiBmsSummaryRecord[]): BmsReportRow[] {
-  return records.map((rec, idx) => ({
-    sNo: idx + 1,
-    vehicleNo: strOrDash(rec.VehicleNo || rec.DeviceIMEI),
-    lastContact: formatDisplayDateTime(rec.LastContact),
-    label: strOrDash(rec.Label),
-    manufacturer: strOrDash(rec.Manufacturer),
-    productionDate: strOrDash(rec.ProductionDate),
-    batteryType: strOrDash(rec.BatteryType),
-    capacity: strOrDash(rec.Capacity),
-    rating: strOrDash(rec.Rating),
-    batteryTemperature: numOrDash(rec.BatteryTemperature),
-    bmsCurrent: numOrDash(rec.BmsCurrent),
-    cellTemperatureArray: strOrDash(rec.CellTemperatureArray),
-    cellVoltageArray: strOrDash(rec.CellVoltageArray),
-    packVoltage: numOrDash(rec.PackVoltage),
-    stateOfCharge: numOrDash(rec.StateOfCharge),
-    batteryChargingStatus: numOrDash(rec.BatteryChargingStatus),
-    batteryFaultClass: numOrDash(rec.BatteryFaultClass),
-    batterySerialNumber: strOrDash(rec.BatterySerialNumber),
-    batteryStringLossStatus: numOrDash(rec.BatteryStringLossStatus),
-    batteryStringReady: numOrDash(rec.BatteryStringReady),
-    bmsSerialNumber: strOrDash(rec.BmsSerialNumber),
-    maxCellTemperature: numOrDash(rec.MaxCellTemperature),
-    maxCellVoltage: numOrDash(rec.MaxCellVoltage),
-    minCellTemperature: numOrDash(rec.MinCellTemperature),
-    minCellVoltage: numOrDash(rec.MinCellVoltage),
-    protocolVersion: strOrDash(rec.ProtocolVersion),
-  }));
+function mapApiSummaryToRows(
+  records: BmsSummaryRecord[],
+  timeRangeLabel: string
+): BmsReportRow[] {
+  return records.map((rec, idx) => {
+    const assetIdVal = rec.AssetID ?? "-";
+    const rawDateOrTs = rec.LastContact || rec.ReportDate || null;
+    const rawVehicle =
+      rec.VehicleNo != null && String(rec.VehicleNo).trim() !== ""
+        ? String(rec.VehicleNo).trim()
+        : rec.AssetID != null
+        ? String(rec.AssetID)
+        : null;
+
+    return {
+      sNo: idx + 1,
+      assetId: assetIdVal === "-" ? "-" : strOrDash(assetIdVal),
+      vehicleNo: strOrDash(rawVehicle),
+      dateTime: formatDateTimeCombined(rawDateOrTs, timeRangeLabel),
+      telemetryCount: numOrDash(rec.TelemetryCount),
+      minCellVoltage: numOrDash(rec.MinCellVoltage ?? rec.MinCellVoltageV),
+      maxCellVoltage: numOrDash(rec.MaxCellVoltage ?? rec.MaxCellVoltageV),
+      avgCellVoltage: numOrDash(rec.AvgCellVoltage ?? rec.AvgCellVoltageV),
+      cellVoltageDeltaV: numOrDash(rec.CellVoltageDeltaV),
+      minCellTemperature: numOrDash(rec.MinCellTemperature ?? rec.MinCellTempC),
+      maxCellTemperature: numOrDash(rec.MaxCellTemperature ?? rec.MaxCellTempC),
+      avgCellTemperature: numOrDash(rec.AvgCellTemperature ?? rec.AvgCellTempC),
+      alarmCount: numOrDash(rec.AlarmCount),
+      highSeverityAlarmCount: numOrDash(rec.HighSeverityAlarmCount),
+      alarmCodes: strOrDash(rec.AlarmCodes),
+    };
+  });
 }
 
 const PARAMETER_ACCESSORS: Record<
   ParameterOption,
   (row: BmsReportRow) => string | number
 > = {
-  Label: (r) => r.label,
-  Manufacturer: (r) => r.manufacturer,
-  "Production Date": (r) => r.productionDate,
-  "Battery Type": (r) => r.batteryType,
-  Capacity: (r) => r.capacity,
-  Rating: (r) => r.rating,
-  "Battery Temperature": (r) => r.batteryTemperature,
-  "Bms Current": (r) => r.bmsCurrent,
-  "Cell Temperature Array": (r) => r.cellTemperatureArray,
-  "Cell Voltage Array": (r) => r.cellVoltageArray,
-  "Pack Voltage": (r) => r.packVoltage,
-  "State Of Charge": (r) => r.stateOfCharge,
-  "Battery Charging Status": (r) => r.batteryChargingStatus,
-  "Battery Fault Class": (r) => r.batteryFaultClass,
-  "Battery Serial Number": (r) => r.batterySerialNumber,
-  "Battery String Loss Status": (r) => r.batteryStringLossStatus,
-  "Battery String Ready": (r) => r.batteryStringReady,
-  "Bms Serial Number": (r) => r.bmsSerialNumber,
-  "Max Cell Temperature": (r) => r.maxCellTemperature,
-  "Max Cell Voltage": (r) => r.maxCellVoltage,
-  "Min Cell Temperature": (r) => r.minCellTemperature,
+  "Asset ID": (r) => r.assetId,
+  "Telemetry Count": (r) => r.telemetryCount,
   "Min Cell Voltage": (r) => r.minCellVoltage,
-  "Protocol Version": (r) => r.protocolVersion,
+  "Max Cell Voltage": (r) => r.maxCellVoltage,
+  "Avg Cell Voltage": (r) => r.avgCellVoltage,
+  "Cell Voltage Delta": (r) => r.cellVoltageDeltaV,
+  "Min Cell Temperature": (r) => r.minCellTemperature,
+  "Max Cell Temperature": (r) => r.maxCellTemperature,
+  "Avg Cell Temperature": (r) => r.avgCellTemperature,
+  "Alarm Count": (r) => r.alarmCount,
+  "High Severity Alarms": (r) => r.highSeverityAlarmCount,
+  "Alarm Codes": (r) => r.alarmCodes,
 };
 
 const escapeCsvCell = (val: string | number): string =>
@@ -361,8 +285,12 @@ function SearchIcon() {
 }
 
 export default function BmsSummaryReport() {
-  const [vehicleOptions, setVehicleOptions] =
-    useState<string[]>(FALLBACK_VEHICLES);
+  const { records, loading, error, fetchBmsSummary } = useBmsSummaryReport();
+
+  const [hasGenerated, setHasGenerated] = useState(false);
+  const [appliedTimeRange, setAppliedTimeRange] = useState("00:00 - 23:30");
+
+  const [vehicleOptions, setVehicleOptions] = useState<string[]>([]);
   const [selectedVehicle, setSelectedVehicle] = useState("");
   const [startDate, setStartDate] = useState(DEFAULT_DATE);
   const [fromTime, setFromTime] = useState("00:00");
@@ -370,11 +298,11 @@ export default function BmsSummaryReport() {
   const [toTime, setToTime] = useState("23:30");
 
   const initialParams: ParameterOption[] = [
-    "Label",
-    "Manufacturer",
-    "Production Date",
-    "Battery Type",
-    "Capacity",
+    "Telemetry Count",
+    "Min Cell Voltage",
+    "Max Cell Voltage",
+    "Avg Cell Voltage",
+    "Alarm Count",
   ];
 
   const [selectedParameters, setSelectedParameters] =
@@ -393,84 +321,41 @@ export default function BmsSummaryReport() {
   const fromDateRef = useRef<HTMLInputElement | null>(null);
   const toDateRef = useRef<HTMLInputElement | null>(null);
 
-  const [showTable, setShowTable] = useState(true);
-  const [rows, setRows] = useState<BmsReportRow[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
 
-  const fetchSummaryReportData = useCallback(
-    async (params: {
-      vehicle?: string;
-      fromDate?: string;
-      toDate?: string;
-    }) => {
-      setLoading(true);
-      setErrorMsg(null);
-      try {
-        const qs = new URLSearchParams();
-        if (params.vehicle) qs.set("vehicleNo", params.vehicle);
-        if (params.fromDate) qs.set("fromDate", params.fromDate);
-        if (params.toDate) qs.set("toDate", params.toDate);
-
-        const url = `${API_BASE_URL}/api/reports/bms-summary${
-          qs.toString() ? `?${qs.toString()}` : ""
-        }`;
-
-        const res = await fetch(url, {
-          cache: "no-store",
-          headers: {
-            "Content-Type": "application/json",
-            ...buildAuthHeaders(),
-          },
-          credentials: "same-origin",
-        });
-
-        const json = await res.json();
-        if (!res.ok || json.success === false) {
-          throw new Error(json.message || "Failed to fetch BMS summary report.");
-        }
-
-        const list: ApiBmsSummaryRecord[] = Array.isArray(json.data)
-          ? json.data
-          : [];
-        const mapped = mapApiSummaryToRows(list);
-        setRows(mapped);
-
-        if (mapped.length > 0) {
-          const fromApi = Array.from(
-            new Set(
-              mapped
-                .map((r) => r.vehicleNo)
-                .filter((v) => v && v !== "-")
-            )
-          );
-          if (fromApi.length > 0) {
-            setVehicleOptions((prev) =>
-              Array.from(new Set([...fromApi, ...prev]))
-            );
-          }
-        }
-      } catch (err) {
-        setRows([]);
-        setErrorMsg(
-          err instanceof Error
-            ? err.message
-            : "Failed to load BMS summary report."
-        );
-      } finally {
-        setLoading(false);
-      }
-    },
-    []
-  );
+  useEffect(() => {
+    fetchBmsSummary({
+      fromDate: DEFAULT_DATE,
+      toDate: DEFAULT_DATE,
+      pageSize: 200,
+    });
+  }, [fetchBmsSummary]);
 
   useEffect(() => {
-    fetchSummaryReportData({
-      fromDate: `${DEFAULT_DATE}T00:00:00`,
-      toDate: `${DEFAULT_DATE}T23:59:59`,
-    });
-  }, [fetchSummaryReportData]);
+    const fromApi = Array.from(
+      new Set(
+        records
+          .map((rec) => {
+            const rawVehicle =
+              rec.VehicleNo != null && String(rec.VehicleNo).trim() !== ""
+                ? String(rec.VehicleNo).trim()
+                : rec.AssetID != null
+                ? String(rec.AssetID)
+                : null;
+            return strOrDash(rawVehicle);
+          })
+          .filter((v) => v && v !== "-")
+      )
+    );
+    if (fromApi.length > 0) {
+      setVehicleOptions((prev) => Array.from(new Set([...fromApi, ...prev])));
+    }
+  }, [records]);
+
+  const rows = useMemo(() => {
+    if (!hasGenerated) return [];
+    return mapApiSummaryToRows(records, appliedTimeRange);
+  }, [hasGenerated, records, appliedTimeRange]);
 
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
@@ -519,6 +404,13 @@ export default function BmsSummaryReport() {
     );
   };
 
+  const isAllParamsSelected =
+    selectedParameters.length === PARAMETER_OPTIONS.length;
+
+  const toggleAllParameters = () => {
+    setSelectedParameters(isAllParamsSelected ? [] : [...PARAMETER_OPTIONS]);
+  };
+
   const handleGenerate = async (e: React.FormEvent) => {
     e.preventDefault();
     setParamDropdownOpen(false);
@@ -550,13 +442,17 @@ export default function BmsSummaryReport() {
     }
 
     setActiveParameters([...selectedParameters]);
+    setAppliedTimeRange(`${fromTime} - ${toTime}`);
     setSearchQuery("");
-    setShowTable(true);
+    setHasGenerated(true);
 
-    await fetchSummaryReportData({
-      vehicle: selectedVehicle || undefined,
-      fromDate: fromIso,
-      toDate: toIso,
+    await fetchBmsSummary({
+      vehicleNo:
+        selectedVehicle && selectedVehicle !== "ALL"
+          ? selectedVehicle
+          : undefined,
+      fromDate: startDate,
+      toDate: endDate,
     });
 
     setTimeout(() => {
@@ -568,7 +464,7 @@ export default function BmsSummaryReport() {
   };
 
   const tableHeaders = useMemo(
-    () => ["S. No.", "Vehicle", "Last Contact", ...activeParameters],
+    () => ["S. No.", "Vehicle", "Date & Time", ...activeParameters],
     [activeParameters]
   );
 
@@ -576,7 +472,7 @@ export default function BmsSummaryReport() {
     (r: BmsReportRow): (string | number)[] => [
       r.sNo,
       r.vehicleNo,
-      r.lastContact,
+      r.dateTime,
       ...activeParameters.map((param) => PARAMETER_ACCESSORS[param](r)),
     ],
     [activeParameters]
@@ -602,7 +498,9 @@ export default function BmsSummaryReport() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `bms-summary-report-${selectedVehicle || "all"}.csv`;
+    a.download = `bms-summary-report-${
+      selectedVehicle && selectedVehicle !== "ALL" ? selectedVehicle : "all"
+    }.csv`;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
@@ -610,14 +508,16 @@ export default function BmsSummaryReport() {
   };
 
   const handleExportPdf = () => {
+    const vehicleLabel =
+      selectedVehicle && selectedVehicle !== "ALL" ? selectedVehicle : "All";
     const lines: string[] = [
-      `BMS Summary Report - Vehicle: ${selectedVehicle || "All"}`,
+      `BMS Summary Report - Vehicle: ${vehicleLabel}`,
       "--------------------------------------------------------------------------------",
     ];
 
     filteredRows.forEach((r) => {
       const vals = getRowValues(r);
-      lines.push(`#${r.sNo} | ${r.vehicleNo} | ${r.lastContact}`);
+      lines.push(`#${r.sNo} | ${r.vehicleNo} | ${r.dateTime}`);
       const detailLine = tableHeaders
         .slice(3)
         .map((h, i) => `${h}: ${vals[i + 3]}`)
@@ -666,7 +566,9 @@ export default function BmsSummaryReport() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `bms-summary-report-${selectedVehicle || "all"}.pdf`;
+    a.download = `bms-summary-report-${
+      selectedVehicle && selectedVehicle !== "ALL" ? selectedVehicle : "all"
+    }.pdf`;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
@@ -684,7 +586,6 @@ export default function BmsSummaryReport() {
         className="w-full min-w-0 max-w-full shrink-0 rounded-2xl border border-slate-200 bg-white p-3 sm:p-4 shadow-sm dark:border-gray-800 dark:bg-gray-900"
       >
         <div className="flex w-full min-w-0 max-w-full flex-wrap items-end gap-2.5 sm:gap-3">
-          {/* Select Vehicle */}
           <div className="w-full sm:w-40 md:w-44 min-w-0 max-w-full">
             <label className="block truncate text-xs font-semibold text-slate-800 dark:text-slate-200 mb-1">
               Select Vehicle
@@ -694,7 +595,10 @@ export default function BmsSummaryReport() {
               onChange={(e) => setSelectedVehicle(e.target.value)}
               className="h-9 w-full min-w-0 max-w-full rounded-lg border border-slate-300 bg-white px-2.5 text-xs sm:text-sm text-slate-800 outline-none focus:border-rose-400 dark:border-gray-700 dark:bg-gray-800 dark:text-white"
             >
-              <option value="">All Vehicles</option>
+              <option value="" disabled>
+                Select Vehicle
+              </option>
+              <option value="ALL">All Vehicles</option>
               {vehicleOptions.map((v) => (
                 <option key={v} value={v}>
                   {v}
@@ -703,7 +607,6 @@ export default function BmsSummaryReport() {
             </select>
           </div>
 
-          {/* Start Date */}
           <div className="w-full sm:w-36 md:w-40 min-w-0 max-w-full">
             <label className="block truncate text-xs font-semibold text-slate-800 dark:text-slate-200 mb-1">
               Start Date<span className="text-red-500">*</span>
@@ -728,7 +631,6 @@ export default function BmsSummaryReport() {
             </div>
           </div>
 
-          {/* From Time */}
           <div
             ref={fromTimeRef}
             className="relative w-full sm:w-36 min-w-0 max-w-full"
@@ -777,7 +679,6 @@ export default function BmsSummaryReport() {
             )}
           </div>
 
-          {/* End Date */}
           <div className="w-full sm:w-36 md:w-40 min-w-0 max-w-full">
             <label className="block truncate text-xs font-semibold text-slate-800 dark:text-slate-200 mb-1">
               End Date<span className="text-red-500">*</span>
@@ -802,7 +703,6 @@ export default function BmsSummaryReport() {
             </div>
           </div>
 
-          {/* To Time */}
           <div
             ref={toTimeRef}
             className="relative w-full sm:w-36 min-w-0 max-w-full"
@@ -851,7 +751,6 @@ export default function BmsSummaryReport() {
             )}
           </div>
 
-          {/* Select Parameter */}
           <div
             ref={dropdownRef}
             className="relative w-full sm:w-44 md:w-52 min-w-0 max-w-full"
@@ -877,6 +776,16 @@ export default function BmsSummaryReport() {
 
             {paramDropdownOpen && (
               <div className="absolute left-0 z-30 mt-1.5 max-h-60 w-64 overflow-y-auto rounded-xl border border-slate-200 bg-white p-2 shadow-lg dark:border-gray-700 dark:bg-gray-800">
+                <label className="mb-1 flex cursor-pointer items-center gap-2 border-b border-slate-100 px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:border-gray-700 dark:text-slate-200 dark:hover:bg-gray-700">
+                  <input
+                    type="checkbox"
+                    checked={isAllParamsSelected}
+                    onChange={toggleAllParameters}
+                    className="rounded border-slate-300"
+                  />
+                  <span>Select All</span>
+                </label>
+
                 {PARAMETER_OPTIONS.map((param) => {
                   const checked = selectedParameters.includes(param);
                   return (
@@ -898,7 +807,6 @@ export default function BmsSummaryReport() {
             )}
           </div>
 
-          {/* Generate Button */}
           <div className="w-full sm:w-auto min-w-0 max-w-full">
             <button
               type="submit"
@@ -906,121 +814,115 @@ export default function BmsSummaryReport() {
               className="inline-flex h-9 w-full sm:w-auto shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg bg-[#ff6b6b] px-5 text-xs sm:text-sm font-semibold text-white shadow-sm transition hover:bg-[#f25c5c] active:scale-[0.99] disabled:opacity-60"
             >
               <GenerateIcon />
-              <span>{loading ? "Loading..." : "Generate"}</span>
+              <span>{loading && hasGenerated ? "Loading..." : "Generate"}</span>
             </button>
           </div>
         </div>
       </form>
 
-      {showTable && (
-        <div className="flex min-h-[320px] w-full min-w-0 max-w-full flex-1 flex-col gap-2.5 rounded-2xl border border-slate-200 bg-white p-3 sm:p-4 shadow-sm dark:border-gray-800 dark:bg-gray-900">
-          <div className="flex w-full min-w-0 max-w-full flex-wrap items-center justify-between gap-2 shrink-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={handleExportPdf}
-                className="inline-flex h-9 w-full sm:w-auto shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg bg-[#ff6b6b] px-5 text-xs sm:text-sm font-semibold text-white shadow-sm transition hover:bg-[#f25c5c] active:scale-[0.99]"
-              >
-                <PdfIcon />
-                <span>Export PDF</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={handleExportCsv}
-                className="inline-flex h-9 w-full sm:w-auto shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg bg-[#ff6b6b] px-5 text-xs sm:text-sm font-semibold text-white shadow-sm transition hover:bg-[#f25c5c] active:scale-[0.99]"
-              >
-                <CsvIcon />
-                <span>Export CSV</span>
-              </button>
-            </div>
-
-            <div className="relative w-44 sm:w-56 max-w-full">
-              <SearchIcon />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search Report"
-                className="h-9 w-full rounded-lg border border-slate-300 bg-white pl-8 pr-3 text-xs outline-none focus:border-rose-400 dark:border-gray-700 dark:bg-gray-800"
-              />
-            </div>
+      <div className="flex min-h-[320px] w-full min-w-0 max-w-full flex-1 flex-col gap-2.5 rounded-2xl border border-slate-200 bg-white p-3 sm:p-4 shadow-sm dark:border-gray-800 dark:bg-gray-900">
+        <div className="flex w-full min-w-0 max-w-full flex-wrap items-center justify-between gap-2 shrink-0">
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={handleExportPdf}
+              disabled={filteredRows.length === 0}
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#ff6b6b] px-3.5 text-xs font-semibold text-white shadow-sm transition hover:bg-[#f25c5c] disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <PdfIcon />
+              <span>Export PDF</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleExportCsv}
+              disabled={filteredRows.length === 0}
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#ff6b6b] px-3.5 text-xs font-semibold text-white shadow-sm transition hover:bg-[#f25c5c] disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <CsvIcon />
+              <span>Export CSV</span>
+            </button>
           </div>
 
-          <div
-            ref={tableWrapperRef}
-            className="min-w-0 max-w-full flex-1 w-full overflow-x-auto border-t border-slate-200 dark:border-gray-800"
-          >
-            <table className="w-max min-w-full border-collapse text-left text-[11px]">
-              <thead className="sticky top-0 z-10 bg-white dark:bg-gray-900">
-                <tr className="border-b border-slate-200 text-slate-600 dark:border-gray-800 dark:text-slate-300">
-                  {tableHeaders.map((header) => (
-                    <th
-                      key={header}
-                      className="whitespace-nowrap px-2.5 py-2 font-medium"
-                    >
-                      {header}
-                    </th>
-                  ))}
+          <div className="relative w-full sm:w-64 min-w-0">
+            <SearchIcon />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search Report"
+              className="h-9 w-full min-w-0 rounded-lg border border-slate-300 bg-white pl-8 pr-3 text-xs sm:text-sm text-slate-800 outline-none focus:border-rose-400 dark:border-gray-700 dark:bg-gray-800 dark:text-white"
+            />
+          </div>
+        </div>
+
+        {error && hasGenerated && (
+          <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 dark:border-red-900/60 dark:bg-red-950/50 dark:text-red-300">
+            {error}
+          </div>
+        )}
+
+        <div
+          ref={tableWrapperRef}
+          className="w-full min-w-0 max-w-full flex-1 overflow-auto rounded-xl border border-slate-200 dark:border-gray-800"
+        >
+          <table className="min-w-full border-collapse text-left text-xs sm:text-sm">
+            <thead className="sticky top-0 z-10 bg-slate-100 text-xs font-semibold text-slate-700 dark:bg-gray-800 dark:text-slate-200">
+              <tr>
+                {tableHeaders.map((header) => (
+                  <th
+                    key={header}
+                    className="whitespace-nowrap border-b border-slate-200 px-3 py-2.5 dark:border-gray-700"
+                  >
+                    {header}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100 dark:divide-gray-800">
+              {loading && hasGenerated ? (
+                <tr>
+                  <td
+                    colSpan={tableHeaders.length}
+                    className="px-4 py-8 text-center text-xs sm:text-sm text-slate-500 dark:text-slate-400"
+                  >
+                    Loading BMS summary data...
+                  </td>
                 </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-gray-800">
-                {loading ? (
-                  <tr>
-                    <td
-                      colSpan={tableHeaders.length}
-                      className="px-4 py-6 text-center text-[11px] text-slate-500"
-                    >
-                      Loading BMS summary report...
-                    </td>
-                  </tr>
-                ) : errorMsg ? (
-                  <tr>
-                    <td
-                      colSpan={tableHeaders.length}
-                      className="px-4 py-6 text-center text-[11px] text-red-500"
-                    >
-                      {errorMsg}
-                    </td>
-                  </tr>
-                ) : filteredRows.length === 0 ? (
-                  <tr>
-                    <td
-                      colSpan={tableHeaders.length}
-                      className="px-4 py-6 text-center text-[11px] text-slate-400"
-                    >
-                      No records found
-                    </td>
-                  </tr>
-                ) : (
-                  filteredRows.map((row) => (
+              ) : !hasGenerated || filteredRows.length === 0 ? (
+                <tr>
+                  <td
+                    colSpan={tableHeaders.length}
+                    className="px-4 py-8 text-center text-xs sm:text-sm text-slate-500 dark:text-slate-400"
+                  >
+                    {!hasGenerated
+                      ? "Select filters and click Generate to view BMS summary data."
+                      : "No records found for the selected filters."}
+                  </td>
+                </tr>
+              ) : (
+                filteredRows.map((row) => {
+                  const vals = getRowValues(row);
+                  return (
                     <tr
-                      key={`${row.sNo}-${row.vehicleNo}-${row.lastContact}`}
+                      key={`${row.sNo}-${row.vehicleNo}-${row.dateTime}`}
                       className="hover:bg-slate-50 dark:hover:bg-gray-800/50"
                     >
-                      <td className="whitespace-nowrap px-2.5 py-2">{row.sNo}</td>
-                      <td className="whitespace-nowrap px-2.5 py-2">
-                        {row.vehicleNo}
-                      </td>
-                      <td className="whitespace-nowrap px-2.5 py-2">
-                        {row.lastContact}
-                      </td>
-                      {activeParameters.map((param) => (
+                      {vals.map((val, colIdx) => (
                         <td
-                          key={`${row.sNo}-${param}`}
-                          className="whitespace-nowrap px-2.5 py-2"
+                          key={`${row.sNo}-${colIdx}`}
+                          className="whitespace-nowrap px-3 py-2 text-slate-700 dark:text-slate-200"
                         >
-                          {PARAMETER_ACCESSORS[param](row)}
+                          {val}
                         </td>
                       ))}
                     </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
         </div>
-      )}
+      </div>
     </div>
   );
 }
