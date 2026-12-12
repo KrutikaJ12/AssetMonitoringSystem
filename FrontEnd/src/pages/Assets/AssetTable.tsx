@@ -7,7 +7,7 @@ import {
   TableHeader,
   TableRow,
 } from "../../components/ui/table";
-import { Download, Eye, Search, SquarePen, Trash2 } from "lucide-react";
+import { Download, Eye, Search, SquarePen, Trash2,Bell } from "lucide-react";
 import Button from "../../components/ui/button/Button";
 // import Drawer from "../../ui/Drawer/Drawer";
 import { Modal } from "../../components/ui/modal";
@@ -464,6 +464,13 @@ export function AssetTable(Asset: AssetTableProps) {
             <button onClick={() => handleDelete(asset)}>
               <Trash2 />
             </button>
+            <button
+        type="button"
+        title="Notifications"
+        onClick={() => handleNotification(asset)}
+      >
+        <Bell/>
+      </button>
           </div>
         </TableCell>
       )}

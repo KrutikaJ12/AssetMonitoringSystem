@@ -9,6 +9,8 @@ exports.getBmsSummaryReport = async (req, res) => {
       query: req.query,
     });
 
+    res.set("Cache-Control", "no-store, no-cache, must-revalidate, private");
+
     return res.status(200).json({
       success: true,
       count: data.length,
@@ -27,16 +29,23 @@ exports.getBmsSummaryReport = async (req, res) => {
 // GET /api/reports/bms-cell
 exports.getBmsCellReport = async (req, res) => {
   try {
-    const data = await bmsReportService.fetchBmsCellReport({
-      auth: req.auth,
-      user: req.user,
-      query: req.query,
-    });
+    const { cellReadings, temperatureReadings } =
+      await bmsReportService.fetchBmsCellReport({
+        auth: req.auth,
+        user: req.user,
+        query: req.query,
+      });
+
+    res.set("Cache-Control", "no-store, no-cache, must-revalidate, private");
 
     return res.status(200).json({
       success: true,
-      count: data.length,
-      data,
+      cellCount: cellReadings.length,
+      temperatureCount: temperatureReadings.length,
+      data: {
+        cellReadings,
+        temperatureReadings,
+      },
     });
   } catch (error) {
     const status = error.statusCode || 500;
