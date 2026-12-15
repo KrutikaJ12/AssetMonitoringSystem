@@ -159,41 +159,56 @@ const AppSidebar: React.FC = () => {
   }
 
   // 👇 YAHAN SE START: CustomerID === 1 par BMS reports hide karein
-  const currentCustomerId = Number(
-    (user as { customerId?: number; CustomerID?: number } | null)?.customerId ??
-      (user as { customerId?: number; CustomerID?: number } | null)?.CustomerID ??
-      localStorage.getItem("customerId") ??
-      localStorage.getItem("CustomerID")
+
+const currentCustomerId = Number(
+  (user as {
+    customerId?: number;
+    CustomerID?: number;
+  } | null)?.customerId ??
+    (user as {
+      customerId?: number;
+      CustomerID?: number;
+    } | null)?.CustomerID ??
+    localStorage.getItem("customerId") ??
+    localStorage.getItem("CustomerID")
+);
+
+const isBmsReport = (entry: {
+  name?: string;
+  path?: string;
+}) => {
+  const name = (entry.name || "").toLowerCase();
+  const path = (entry.path || "").toLowerCase();
+
+  return (
+    name.includes("bms") ||
+    path.includes("bmssummaryreport") ||
+    path.includes("bmscellreport")
   );
+};
 
-  const isBmsReport = (entry: { name?: string; path?: string }) => {
-    const name = (entry.name || "").toLowerCase();
-    const path = (entry.path || "").toLowerCase();
-    return (
-      name.includes("bms") ||
-      path.includes("bmssummaryreport") ||
-      path.includes("bmscellreport") ||
-      path.includes("bms-summary") ||
-      path.includes("bms-cell")
-    );
-  };
+const navItems = menuConfig[role]
+  .filter((item) => {
+    if (!item.moduleCode) return true;
+    return hasModule(item.moduleCode);
+  })
+  .map((item) => {
+    if (!item.subItems) return item;
 
-  const navItems = menuConfig[role]
-    .filter((item) => {
-      if (!item.moduleCode) return true;
+    return {
+      ...item,
+      subItems: item.subItems.filter((sub) => {
+        // CustomerID 2: Only BMS reports
+        if (currentCustomerId === 2) {
+          return isBmsReport(sub);
+        }
 
-      return hasModule(item.moduleCode);
-    })
-    .map((item) => {
-      if (!item.subItems) return item;
+        // Other customers: All reports
+        return true;
+      }),
+    };
+  });
 
-      return {
-        ...item,
-        subItems: item.subItems.filter(
-          (sub) => !(currentCustomerId === 1 && isBmsReport(sub))
-        ),
-      };
-    });
   // 👆 YAHAN TAK
 console.log("navItems",navItems)
   const [openSubmenu, setOpenSubmenu] = useState<{
