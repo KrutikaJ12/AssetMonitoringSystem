@@ -8,12 +8,7 @@ async function getAssetSummaryReports({
   toDate,
   reportType,
 }) {
-  console.log({
-    assetId,
-    fromDate,
-    toDate,
-    reportType,
-  });
+
   const pool = await getPool();
 
   if (reportType === "day") {

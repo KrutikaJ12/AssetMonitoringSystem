@@ -93,7 +93,7 @@ export const getBmsCellReport = (params: {
 // =====================================================
 // BmsSummaryReport
 // =====================================================
-export interface BmsSummaryReportParams {
+export interface BmsDailySummaryReportParams {
     vehicleNo?: string;
     deviceImei?: string;
     assetId?: number | string;
@@ -107,7 +107,7 @@ export interface BmsSummaryReportParams {
     customerId?: number | string;
 }
 
-export const getBmsSummaryReport = (params: BmsSummaryReportParams = {}) => {
+export const getBmsDailySummaryReport = (params: BmsDailySummaryReportParams = {}) => {
     const cleanParams: Record<string, string | number> = {};
 
     Object.entries(params).forEach(([key, value]) => {
@@ -118,6 +118,44 @@ export const getBmsSummaryReport = (params: BmsSummaryReportParams = {}) => {
 
     return httpRequest({
         url: "/reports/bms-summary",
+        method: HttpMethods.GET,
+        params: cleanParams,
+    });
+};
+
+
+// =====================================================
+// BMS Daily Summary Report
+// =====================================================
+
+export interface BmsSummaryReportParams {
+    fromDate: string;
+    toDate: string;
+    assetId?: number | string;
+    search?: string;
+    pageNumber?: number;
+    pageSize?: number;
+    sortBy?: string;
+    sortDirection?: "ASC" | "DESC";
+}
+
+export const getBmsSummaryReport = (
+    params: BmsSummaryReportParams
+) => {
+    const cleanParams: Record<string, string | number> = {};
+
+    Object.entries(params).forEach(([key, value]) => {
+        if (
+            value !== undefined &&
+            value !== null &&
+            String(value).trim() !== ""
+        ) {
+            cleanParams[key] = value;
+        }
+    });
+
+    return httpRequest({
+        url: "/reports/bms-dailyReportSummary",
         method: HttpMethods.GET,
         params: cleanParams,
     });

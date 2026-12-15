@@ -34,7 +34,19 @@ function parseOptionalString(val, maxLen = 100) {
   const str = String(val).trim();
   return str ? str.slice(0, maxLen) : null;
 }
+function dateOnly(value) {
+  if (value == null) return null;
 
+  if (typeof value === "string") {
+    return value.slice(0, 10);
+  }
+
+  if (value instanceof Date && !Number.isNaN(value.getTime())) {
+    return value.toISOString().slice(0, 10);
+  }
+
+  return null;
+}
 function toSqlDate(val, fallback) {
   if (!val) return fallback;
   const str = String(val).trim();
@@ -71,10 +83,12 @@ function mapSummaryRow(row) {
 
   const vehicleNo =
     row.VehicleNo != null && String(row.VehicleNo).trim() !== ""
-      ? String(row.VehicleNo).trim().replace(/^asset\s*#?\s*/i, "")
+      ? String(row.VehicleNo)
+          .trim()
+          .replace(/^asset\s*#?\s*/i, "")
       : row.AssetID != null
-      ? String(row.AssetID)
-      : null;
+        ? String(row.AssetID)
+        : null;
 
   return {
     CustomerID: row.CustomerID ?? null,
@@ -100,6 +114,209 @@ function mapSummaryRow(row) {
     TotalRows: toNumOrNull(row.TotalRows) ?? 0,
   };
 }
+// Daily Summary mapping helpers. These deliberately reuse toNumOrNull()
+// so the existing BMS summary and cell report behavior remains unchanged.
+function integerOrNull(value) {
+  const number = toNumOrNull(value);
+  return number !== null && Number.isSafeInteger(number) ? number : null;
+}
+
+function isoUtcOrNull(value) {
+  if (value === null || value === undefined || value === "") return null;
+
+  const date = value instanceof Date ? value : new Date(value);
+  return Number.isNaN(date.getTime()) ? null : date.toISOString();
+}
+
+function parseRequiredSqlDate(value, fieldName) {
+  const raw = value instanceof Date ? dateOnly(value) : String(value ?? "").trim();
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(raw);
+
+  if (!match) {
+    const error = new Error(`${fieldName} must be a valid date in YYYY-MM-DD format.`);
+    error.statusCode = 400;
+    throw error;
+  }
+
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const date = new Date(Date.UTC(year, month - 1, day));
+
+  // Reject normalized dates such as 2026-02-31 rather than silently changing them.
+  if (
+    date.getUTCFullYear() !== year ||
+    date.getUTCMonth() !== month - 1 ||
+    date.getUTCDate() !== day
+  ) {
+    const error = new Error(`${fieldName} must be a real calendar date.`);
+    error.statusCode = 400;
+    throw error;
+  }
+
+  return date;
+}
+
+function mapRow(row) {
+  return {
+    reportDate: dateOnly(row.ReportDate),
+    customerID: integerOrNull(row.CustomerID),
+    assetID: integerOrNull(row.AssetID),
+    assetCode: row.AssetCode ?? null,
+    assetName: row.AssetName ?? null,
+    batteryID: integerOrNull(row.BatteryID),
+    batterySerialNo: row.BatterySerialNo ?? null,
+    openingSOCPercent: toNumOrNull(row.OpeningSOCPercent),
+    closingSOCPercent: toNumOrNull(row.ClosingSOCPercent),
+    minimumSOCPercent: toNumOrNull(row.MinimumSOCPercent),
+    maximumSOCPercent: toNumOrNull(row.MaximumSOCPercent),
+    averageSOCPercent: toNumOrNull(row.AverageSOCPercent),
+    averageSOHPercent: toNumOrNull(row.AverageSOHPercent),
+    minimumPackVoltageV: toNumOrNull(row.MinimumPackVoltageV),
+    maximumPackVoltageV: toNumOrNull(row.MaximumPackVoltageV),
+    averagePackVoltageV: toNumOrNull(row.AveragePackVoltageV),
+    energyConsumedKWh: toNumOrNull(row.EnergyConsumedKWh),
+    energyChargedKWh: toNumOrNull(row.EnergyChargedKWh),
+    chargingMinutes: toNumOrNull(row.ChargingMinutes),
+    chargingSessions: integerOrNull(row.ChargingSessions) ?? 0,
+    minimumBatteryTemperatureC: toNumOrNull(row.MinimumBatteryTemperatureC),
+    maximumBatteryTemperatureC: toNumOrNull(row.MaximumBatteryTemperatureC),
+    averageBatteryTemperatureC: toNumOrNull(row.AverageBatteryTemperatureC),
+    maximumCellDeltaV: toNumOrNull(row.MaximumCellDeltaV),
+    minimumCellVoltageV: toNumOrNull(row.MinimumCellVoltageV),
+    maximumCellVoltageV: toNumOrNull(row.MaximumCellVoltageV),
+    cycleCount: integerOrNull(row.CycleCount),
+    faultCount: integerOrNull(row.FaultCount) ?? 0,
+    batteryCondition: row.BatteryCondition ?? "HEALTHY",
+    firstEventDateTimeUtc: isoUtcOrNull(row.FirstEventDateTimeUtc),
+    lastEventDateTimeUtc: isoUtcOrNull(row.LastEventDateTimeUtc),
+  };
+}
+
+function emptyKpis() {
+  return {
+    assetDays: 0,
+    assets: 0,
+    averageClosingSOCPercent: null,
+    averageSOHPercent: null,
+    totalEnergyConsumedKWh: 0,
+    totalEnergyChargedKWh: 0,
+    totalChargingHours: 0,
+    totalChargingSessions: 0,
+    totalFaults: 0,
+    attentionRequiredRows: 0,
+  };
+}
+
+function mapKpis(row) {
+  if (!row) return emptyKpis();
+
+  return {
+    assetDays: integerOrNull(row.AssetDays) ?? 0,
+    assets: integerOrNull(row.Assets) ?? 0,
+    averageClosingSOCPercent: toNumOrNull(row.AverageClosingSOCPercent),
+    averageSOHPercent: toNumOrNull(row.AverageSOHPercent),
+    totalEnergyConsumedKWh: toNumOrNull(row.TotalEnergyConsumedKWh) ?? 0,
+    totalEnergyChargedKWh: toNumOrNull(row.TotalEnergyChargedKWh) ?? 0,
+    totalChargingHours: toNumOrNull(row.TotalChargingHours) ?? 0,
+    totalChargingSessions: integerOrNull(row.TotalChargingSessions) ?? 0,
+    totalFaults: integerOrNull(row.TotalFaults) ?? 0,
+    attentionRequiredRows: integerOrNull(row.AttentionRequiredRows) ?? 0,
+  };
+}
+
+async function getDailyEvBatterySummary(customerId, query = {}, abortSignal) {
+  // The controller supplies customerId from the authenticated JWT claim.
+  const normalizedCustomerId = parseOptionalId(customerId);
+  if (!normalizedCustomerId) {
+    const error = new Error("Authenticated CustomerID is missing or invalid.");
+    error.statusCode = 401;
+    error.code = "INVALID_CUSTOMER_CLAIM";
+    throw error;
+  }
+
+  const fromDate = parseRequiredSqlDate(query.fromDate, "fromDate");
+  const toDate = parseRequiredSqlDate(query.toDate, "toDate");
+
+  if (fromDate > toDate) {
+    const error = new Error("fromDate cannot be later than toDate.");
+    error.statusCode = 400;
+    throw error;
+  }
+
+  const rawAssetId = query.assetId;
+  const assetId = parseOptionalId(rawAssetId);
+  if (rawAssetId !== undefined && rawAssetId !== null && String(rawAssetId).trim() !== "" && !assetId) {
+    const error = new Error("assetId must be a positive integer.");
+    error.statusCode = 400;
+    throw error;
+  }
+
+  const rawPageNumber = Number(query.pageNumber);
+  const rawPageSize = Number(query.pageSize);
+  const pageNumber = Number.isSafeInteger(rawPageNumber) && rawPageNumber > 0
+    ? rawPageNumber
+    : 1;
+  const pageSize = Number.isSafeInteger(rawPageSize) && rawPageSize > 0
+    ? Math.min(rawPageSize, 200)
+    : 50;
+
+  const search = parseOptionalString(query.search, 100);
+  const sortBy = parseOptionalString(query.sortBy, 30) || "ReportDate";
+  const requestedDirection = String(query.sortDirection || "DESC").toUpperCase();
+  const sortDirection = requestedDirection === "ASC" ? "ASC" : "DESC";
+
+  if (abortSignal?.aborted) {
+    const error = new Error("The report request was cancelled.");
+    error.name = "AbortError";
+    throw error;
+  }
+
+  const pool = await getPool();
+  const request = pool.request();
+  const cancelRequest = () => {
+    try {
+      request.cancel();
+    } catch {
+      // The SQL request may already have completed.
+    }
+  };
+
+  if (abortSignal) {
+    abortSignal.addEventListener("abort", cancelRequest, { once: true });
+  }
+
+  try {
+    request.input("CustomerID", sql.BigInt, normalizedCustomerId);
+    request.input("FromDate", sql.Date, fromDate);
+    request.input("ToDate", sql.Date, toDate);
+    request.input("AssetID", sql.BigInt, assetId);
+    request.input("Search", sql.NVarChar(100), search);
+    request.input("PageNumber", sql.Int, pageNumber);
+    request.input("PageSize", sql.Int, pageSize);
+    request.input("SortBy", sql.NVarChar(30), sortBy);
+    request.input("SortDirection", sql.NVarChar(4), sortDirection);
+
+    const result = await request.execute("dbo.usp_Report_DailyEVBatterySummary");
+    const reportRows = result.recordsets?.[0] ?? [];
+    const kpiRows = result.recordsets?.[1] ?? [];
+
+    const items = reportRows.map(mapRow);
+    const totalRows = integerOrNull(reportRows[0]?.TotalRows) ?? 0;
+
+    return {
+      items,
+      kpis: mapKpis(kpiRows[0]),
+      totalRows,
+      pageNumber,
+      pageSize,
+    };
+  } finally {
+    if (abortSignal) {
+      abortSignal.removeEventListener("abort", cancelRequest);
+    }
+  }
+}
 
 async function fetchBmsSummaryReport({ auth, user, query = {} }) {
   const customerId = resolveCustomerId({ auth, user, query });
@@ -108,7 +325,7 @@ async function fetchBmsSummaryReport({ auth, user, query = {} }) {
 
   const now = new Date();
   const defaultDate = new Date(
-    Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate())
+    Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()),
   );
 
   const fromDate = toSqlDate(query.fromDate, defaultDate);
@@ -120,7 +337,8 @@ async function fetchBmsSummaryReport({ auth, user, query = {} }) {
     : null;
 
   const assetId =
-    parseOptionalId(query.assetId) ?? parseOptionalId(extractedAssetFromVehicle);
+    parseOptionalId(query.assetId) ??
+    parseOptionalId(extractedAssetFromVehicle);
 
   const searchParts = [
     parseOptionalString(query.search, 100),
@@ -163,7 +381,7 @@ async function fetchBmsSummaryReport({ auth, user, query = {} }) {
 
   const result = await request.execute("dbo.usp_Report_BmsSummaryReport");
   const reportRows = result.recordsets?.[0] ?? [];
- console.log("Report", reportRows);
+  console.log("Report", reportRows);
   return reportRows.map(mapSummaryRow);
 }
 
@@ -234,4 +452,5 @@ async function fetchBmsCellReport({ auth, user, query = {} }) {
 module.exports = {
   fetchBmsSummaryReport,
   fetchBmsCellReport,
+  getDailyEvBatterySummary,
 };
