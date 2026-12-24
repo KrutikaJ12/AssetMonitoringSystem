@@ -5,7 +5,6 @@ import {
   TableHeader,
   TableRow,
 } from "../ui/table";
-import Badge from "../ui/badge/Badge";
 import { Link } from "react-router";
 
 // Define the TypeScript interface for the table rows
@@ -18,10 +17,10 @@ interface SiteSummaryItem {
   totalAssets: number;
   activeAssets: number;
   idleAssets: number;
-  maintenanceAssets: number;
+  maintenance: number;
   operators: number;
-  totalFuelConsumed: number;
-  utilizationPercentage: number;
+  fuelConsumption: number;
+  utilization: number;
 }
 interface SiteSummaryProps {
   data: SiteSummaryItem[];

@@ -63,7 +63,7 @@ export const Modal: React.FC<ModalProps> = ({
       )}
       <div
         ref={modalRef}
-        className={`${contentClasses}  relative overflow-hidden  bg-white shadow-xl`}
+        className={`${contentClasses} relative overflow-hidden bg-white shadow-xl ${className ?? ""}`}
         onClick={(e) => e.stopPropagation()}
       >
         {showCloseButton && (

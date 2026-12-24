@@ -3,7 +3,6 @@ import { ApexOptions } from "apexcharts";
 import { useState } from "react";
 import { Dropdown } from "../ui/dropdown/Dropdown";
 import { DropdownItem } from "../ui/dropdown/DropdownItem";
-import { MoreDotIcon } from "../../icons";
 
 export default function FuelConsumptionChart() {
   const series = [75];
@@ -56,9 +55,9 @@ export default function FuelConsumptionChart() {
   };
   const [isOpen, setIsOpen] = useState(false);
 
-  function toggleDropdown() {
-    setIsOpen(!isOpen);
-  }
+  // function toggleDropdown() {
+  //   setIsOpen(!isOpen);
+  // }
 
   function closeDropdown() {
     setIsOpen(false);

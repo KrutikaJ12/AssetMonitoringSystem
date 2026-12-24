@@ -1,17 +1,6 @@
 import React from "react";
 import { useNavigate } from "react-router";
-import {
-  Clock,
-  Fuel,
-  MapPin,
-  Settings,
-  Wrench,
-  Calendar,
-  Building2,
-  Cpu,
-  Gauge,
-  RefreshCw,
-} from "lucide-react";
+import { Clock, Fuel, MapPin, Settings, Calendar } from "lucide-react";
 import AssetCluster from "../../components/common/Cluster/AssetCluster";
 
 interface AssetDetailsProps {
@@ -41,6 +30,12 @@ interface AssetDetailsProps {
     drainData?: number | "NA";
     tankCapacity?: number | "NA";
     consumptionSensor?: number | "NA";
+    BatteryTemperatureC?: number;
+    WorkingHours?: number;
+    BatteryPowerKW?: number;
+    BatterySOC?: number;
+    BatteryVoltage?: number;
+    BatteryCurrent?: number;
   };
 }
 
@@ -60,127 +55,127 @@ const InfoRow = ({
 );
 
 // Futuristic Fuel Cluster Component
-const AdvancedFuelCluster = ({
-  asset,
-}: {
-  asset: AssetDetailsProps["asset"];
-}) => {
-  const percentage = asset.FuelPercentage ?? "NA";
-  const rotation =
-    percentage === "NA" ? -90 : (Number(percentage) / 100) * 180 - 90;
+// const AdvancedFuelCluster = ({
+//   asset,
+// }: {
+//   asset: AssetDetailsProps["asset"];
+// }) => {
+//   const percentage = asset.FuelPercentage ?? "NA";
+//   const rotation =
+//     percentage === "NA" ? -90 : (Number(percentage) / 100) * 180 - 90;
 
-  return (
-    <div className="relative rounded-2xl p-5 bg-gradient-to-b from-blue-950/90 via-slate-900/95 to-slate-950 text-white shadow-2xl overflow-hidden border border-blue-500/30">
-      {/* Background glowing effects */}
-      <div className="absolute -top-12 -right-12 w-40 h-40 bg-blue-500/20 rounded-full blur-3xl pointer-events-none"></div>
-      <div className="absolute -bottom-12 -left-12 w-40 h-40 bg-cyan-500/20 rounded-full blur-3xl pointer-events-none"></div>
+//   return (
+//     <div className="relative rounded-2xl p-5 bg-gradient-to-b from-blue-950/90 via-slate-900/95 to-slate-950 text-white shadow-2xl overflow-hidden border border-blue-500/30">
+//       {/* Background glowing effects */}
+//       <div className="absolute -top-12 -right-12 w-40 h-40 bg-blue-500/20 rounded-full blur-3xl pointer-events-none"></div>
+//       <div className="absolute -bottom-12 -left-12 w-40 h-40 bg-cyan-500/20 rounded-full blur-3xl pointer-events-none"></div>
 
-      {/* Header */}
-      <div className="flex items-center justify-between border-b border-blue-500/20 pb-3 mb-4">
-        <div className="flex items-center gap-2">
-          <div className="p-1.5 rounded-lg bg-blue-500/20 text-blue-400 border border-blue-400/30">
-            <Fuel size={20} />
-          </div>
-          <h3 className="font-bold text-lg tracking-wide text-blue-100">
-            Fuel Cluster
-          </h3>
-        </div>
-        <span className="text-xs px-2.5 py-1 rounded-full bg-blue-500/20 text-cyan-300 border border-blue-400/30 font-medium animate-pulse">
-          Live Sync
-        </span>
-      </div>
+//       {/* Header */}
+//       <div className="flex items-center justify-between border-b border-blue-500/20 pb-3 mb-4">
+//         <div className="flex items-center gap-2">
+//           <div className="p-1.5 rounded-lg bg-blue-500/20 text-blue-400 border border-blue-400/30">
+//             <Fuel size={20} />
+//           </div>
+//           <h3 className="font-bold text-lg tracking-wide text-blue-100">
+//             Fuel Cluster
+//           </h3>
+//         </div>
+//         <span className="text-xs px-2.5 py-1 rounded-full bg-blue-500/20 text-cyan-300 border border-blue-400/30 font-medium animate-pulse">
+//           Live Sync
+//         </span>
+//       </div>
 
-      {/* Semi-circular Gauge & Animated Orbit */}
-      <div className="relative w-full flex flex-col items-center justify-center py-6">
-        <div className="absolute w-52 h-52 rounded-full border border-blue-500/20 animate-[spin_25s_linear_infinite] pointer-events-none">
-          <div className="absolute -top-3 left-1/2 -translate-x-1/2 p-1.5 rounded-full bg-slate-900/80 border border-blue-400/40 text-blue-400 shadow-lg">
-            <Settings size={12} />
-          </div>
-          <div className="absolute -bottom-3 left-1/2 -translate-x-1/2 p-1.5 rounded-full bg-slate-900/80 border border-cyan-400/40 text-cyan-400 shadow-lg">
-            <Cpu size={12} />
-          </div>
-        </div>
+//       {/* Semi-circular Gauge & Animated Orbit */}
+//       <div className="relative w-full flex flex-col items-center justify-center py-6">
+//         <div className="absolute w-52 h-52 rounded-full border border-blue-500/20 animate-[spin_25s_linear_infinite] pointer-events-none">
+//           <div className="absolute -top-3 left-1/2 -translate-x-1/2 p-1.5 rounded-full bg-slate-900/80 border border-blue-400/40 text-blue-400 shadow-lg">
+//             <Settings size={12} />
+//           </div>
+//           <div className="absolute -bottom-3 left-1/2 -translate-x-1/2 p-1.5 rounded-full bg-slate-900/80 border border-cyan-400/40 text-cyan-400 shadow-lg">
+//             <Cpu size={12} />
+//           </div>
+//         </div>
 
-        <div className="absolute w-40 h-40 rounded-full border border-cyan-500/20 animate-[spin_20s_linear_infinite_reverse] pointer-events-none"></div>
+//         <div className="absolute w-40 h-40 rounded-full border border-cyan-500/20 animate-[spin_20s_linear_infinite_reverse] pointer-events-none"></div>
 
-        <div className="relative w-56 h-28 overflow-hidden">
-          <div className="absolute inset-0 rounded-t-full border-4 border-slate-700/60 border-b-0"></div>
-          <div className="absolute inset-0 rounded-t-full border-4 border-transparent border-t-cyan-400 border-r-blue-500 border-l-transparent transform -rotate-45"></div>
+//         <div className="relative w-56 h-28 overflow-hidden">
+//           <div className="absolute inset-0 rounded-t-full border-4 border-slate-700/60 border-b-0"></div>
+//           <div className="absolute inset-0 rounded-t-full border-4 border-transparent border-t-cyan-400 border-r-blue-500 border-l-transparent transform -rotate-45"></div>
 
-          <div
-            className="absolute left-1/2 bottom-0 h-24 w-0.5 bg-gradient-to-t from-transparent via-cyan-400 to-red-500 origin-bottom transition-transform duration-700 ease-out"
-            style={{ transform: `translateX(-50%) rotate(${rotation}deg)` }}
-          >
-            <div className="absolute top-0 left-1/2 -translate-x-1/2 -translate-y-1/2 w-2.5 h-2.5 bg-cyan-400 rounded-full shadow-[0_0_10px_#22d3ee]"></div>
-          </div>
+//           <div
+//             className="absolute left-1/2 bottom-0 h-24 w-0.5 bg-gradient-to-t from-transparent via-cyan-400 to-red-500 origin-bottom transition-transform duration-700 ease-out"
+//             style={{ transform: `translateX(-50%) rotate(${rotation}deg)` }}
+//           >
+//             <div className="absolute top-0 left-1/2 -translate-x-1/2 -translate-y-1/2 w-2.5 h-2.5 bg-cyan-400 rounded-full shadow-[0_0_10px_#22d3ee]"></div>
+//           </div>
 
-          <div className="absolute bottom-1 left-4 text-xs font-black text-red-500 tracking-wider">
-            E
-          </div>
-          <div className="absolute bottom-1 right-4 text-xs font-black text-green-400 tracking-wider">
-            F
-          </div>
-        </div>
+//           <div className="absolute bottom-1 left-4 text-xs font-black text-red-500 tracking-wider">
+//             E
+//           </div>
+//           <div className="absolute bottom-1 right-4 text-xs font-black text-green-400 tracking-wider">
+//             F
+//           </div>
+//         </div>
 
-        <div className="mt-2 flex flex-col items-center z-10">
-          <div className="p-2 rounded-full bg-amber-500/20 border border-amber-500/40 text-amber-400 mb-1 shadow-[0_0_15px_rgba(245,158,11,0.3)] animate-pulse">
-            <Fuel size={22} />
-          </div>
-          <div className="text-2xl font-black tracking-tight text-white">
-            {percentage === "NA" ? "NA" : `${percentage}%`}
-          </div>
-        </div>
-      </div>
+//         <div className="mt-2 flex flex-col items-center z-10">
+//           <div className="p-2 rounded-full bg-amber-500/20 border border-amber-500/40 text-amber-400 mb-1 shadow-[0_0_15px_rgba(245,158,11,0.3)] animate-pulse">
+//             <Fuel size={22} />
+//           </div>
+//           <div className="text-2xl font-black tracking-tight text-white">
+//             {percentage === "NA" ? "NA" : `${percentage}%`}
+//           </div>
+//         </div>
+//       </div>
 
-      {/* Metrics List */}
-      <div className="space-y-2 mt-4 bg-slate-900/60 rounded-xl p-3.5 border border-slate-800 backdrop-blur-md">
-        <div className="flex justify-between items-center py-1 border-b border-slate-800/80 text-sm">
-          <span className="text-slate-400">Refill</span>
-          <span className="font-semibold text-green-400">
-            {asset.refillData ?? "NA"}
-          </span>
-        </div>
-        <div className="flex justify-between items-center py-1 border-b border-slate-800/80 text-sm">
-          <span className="text-slate-400">Drain</span>
-          <span className="font-semibold text-amber-400">
-            {asset.drainData ?? "NA"}
-          </span>
-        </div>
-        <div className="flex justify-between items-center py-1 text-sm">
-          <span className="text-slate-400">Tank Capacity</span>
-          <span className="font-semibold text-white">
-            {asset.tankCapacity ?? "NA"} ltr
-          </span>
-        </div>
-      </div>
+//       {/* Metrics List */}
+//       <div className="space-y-2 mt-4 bg-slate-900/60 rounded-xl p-3.5 border border-slate-800 backdrop-blur-md">
+//         <div className="flex justify-between items-center py-1 border-b border-slate-800/80 text-sm">
+//           <span className="text-slate-400">Refill</span>
+//           <span className="font-semibold text-green-400">
+//             {asset.refillData ?? "NA"}
+//           </span>
+//         </div>
+//         <div className="flex justify-between items-center py-1 border-b border-slate-800/80 text-sm">
+//           <span className="text-slate-400">Drain</span>
+//           <span className="font-semibold text-amber-400">
+//             {asset.drainData ?? "NA"}
+//           </span>
+//         </div>
+//         <div className="flex justify-between items-center py-1 text-sm">
+//           <span className="text-slate-400">Tank Capacity</span>
+//           <span className="font-semibold text-white">
+//             {asset.tankCapacity ?? "NA"} ltr
+//           </span>
+//         </div>
+//       </div>
 
-      <div className="grid grid-cols-2 gap-3 mt-4">
-        <div className="bg-slate-900/60 rounded-xl p-3 border border-slate-800 flex flex-col justify-between">
-          <div className="flex items-center gap-1.5 text-slate-400 text-xs mb-1">
-            <Gauge size={14} className="text-cyan-400" />
-            <span>Consumption Sensor</span>
-          </div>
-          <span className="text-lg font-bold text-white">
-            {asset.consumptionSensor ?? "NA"} ltr
-          </span>
-        </div>
+//       <div className="grid grid-cols-2 gap-3 mt-4">
+//         <div className="bg-slate-900/60 rounded-xl p-3 border border-slate-800 flex flex-col justify-between">
+//           <div className="flex items-center gap-1.5 text-slate-400 text-xs mb-1">
+//             <Gauge size={14} className="text-cyan-400" />
+//             <span>Consumption Sensor</span>
+//           </div>
+//           <span className="text-lg font-bold text-white">
+//             {asset.consumptionSensor ?? "NA"} ltr
+//           </span>
+//         </div>
 
-        <div className="bg-slate-900/60 rounded-xl p-3 border border-slate-800 flex flex-col justify-between relative overflow-hidden group">
-          <div className="flex items-center justify-between text-xs text-slate-400 mb-1">
-            <span>Data Sync</span>
-            <RefreshCw size={12} className="text-emerald-400 animate-spin" />
-          </div>
-          <span className="text-xs font-medium text-emerald-400">
-            last updated
-          </span>
-          <span className="text-sm font-bold text-white">
-            {asset.lastUpdated || "1s ago"}
-          </span>
-        </div>
-      </div>
-    </div>
-  );
-};
+//         <div className="bg-slate-900/60 rounded-xl p-3 border border-slate-800 flex flex-col justify-between relative overflow-hidden group">
+//           <div className="flex items-center justify-between text-xs text-slate-400 mb-1">
+//             <span>Data Sync</span>
+//             <RefreshCw size={12} className="text-emerald-400 animate-spin" />
+//           </div>
+//           <span className="text-xs font-medium text-emerald-400">
+//             last updated
+//           </span>
+//           <span className="text-sm font-bold text-white">
+//             {asset.lastUpdated || "1s ago"}
+//           </span>
+//         </div>
+//       </div>
+//     </div>
+//   );
+// };
 
 export default function AssetDetails({ asset }: AssetDetailsProps) {
   const navigate = useNavigate();
@@ -231,7 +226,7 @@ export default function AssetDetails({ asset }: AssetDetailsProps) {
             <Building2 size={18} />
             <h3 className="font-semibold">Overview</h3>
           </div> */}
-           <InfoRow label="Category" value={asset.Category} />
+          <InfoRow label="Category" value={asset.Category} />
           <InfoRow label="Site" value={asset.SiteName} />
           <InfoRow label="Model" value={asset.Model} />
           <InfoRow label="Serial Number" value={asset.SerialNo} />

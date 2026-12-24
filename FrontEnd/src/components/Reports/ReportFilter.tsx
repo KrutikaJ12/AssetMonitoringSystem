@@ -1,11 +1,16 @@
 import { useState } from "react";
 import DatePicker from "../form/date-picker";
-import { useAssetSummaryReports } from "../../hooks/useReports";
-
+interface ReportFilterValues {
+  assetId: number;
+  fromDate: string;
+  toDate: string;
+  reportType: "day" | "week" | "month";
+}
 interface ReportFilterProps {
   showSpeedLimit?: boolean;
   showReportType?: boolean;
-  reportSection?:boolean;
+  reportSection?: boolean;
+  onGenerate?: (filters: ReportFilterValues) => void;
 }
 
 const ReportFilter = ({

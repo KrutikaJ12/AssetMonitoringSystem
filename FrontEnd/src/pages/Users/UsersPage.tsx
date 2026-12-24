@@ -1,4 +1,4 @@
-import { Delete, Download, Eye, Search, SquarePen, Trash2 } from "lucide-react";
+import { Eye, Search, SquarePen, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { useAuth } from "../../hooks/useAuth";
 import Button from "../../components/ui/button/Button";
@@ -10,10 +10,7 @@ import {
   TableRow,
 } from "../../components/ui/table";
 import Badge from "../../components/ui/badge/Badge";
-import { Modal } from "../../components/ui/modal";
-import AssetDetails from "../../components/tables/BasicTables/AssetDetails";
 import UserModal from "./UserModal";
-import DeleteUserModel from "./DeleteUserModel";
 import DeleteConfirmationModal from "../../components/common/DeleteConfirmationModal";
 import { useUsers } from "../../hooks/useUsers";
 // interface User {
@@ -28,42 +25,42 @@ import { useUsers } from "../../hooks/useUsers";
 //   status: string;
 // }
 
-interface Asset {
-  assetId: string;
-  assetName: string;
-  category: string;
-  user: string;
-  status: string;
-  operator: string;
-  engineHours: number;
-  idleHours: number;
-  fuelLevel: number;
-}
-const asset = {
-  assetId: "EX001",
-  name: "Excavator",
-  category: "Earth Moving",
-  user: "Mumbai",
-  operator: "John",
-  customer: "ABC Construction",
-  purchaseDate: "12 Jan 2023",
-  model: "CAT 320D",
-  serialNumber: "CAT320D-EX001",
-  status: "Active",
-  engineHours: 1250,
-  idleHours: 180,
-  fuelLevel: 75,
-  lastUpdated: "18 Jun 2026 • 10:42 AM",
-  lastService: "12 Jun 2026",
-  nextService: "150 hrs remaining",
-  maintenanceStatus: "Good",
-  currentSite: "Mumbai User",
-  lastSeen: "5 mins ago",
-};
-interface AssetTableProps {
-  data: Asset[];
-}
-const UsersPage = (Asset: AssetTableProps) => {
+// interface Asset {
+//   assetId: string;
+//   assetName: string;
+//   category: string;
+//   user: string;
+//   status: string;
+//   operator: string;
+//   engineHours: number;
+//   idleHours: number;
+//   fuelLevel: number;
+// }
+// const asset = {
+//   assetId: "EX001",
+//   name: "Excavator",
+//   category: "Earth Moving",
+//   user: "Mumbai",
+//   operator: "John",
+//   customer: "ABC Construction",
+//   purchaseDate: "12 Jan 2023",
+//   model: "CAT 320D",
+//   serialNumber: "CAT320D-EX001",
+//   status: "Active",
+//   engineHours: 1250,
+//   idleHours: 180,
+//   fuelLevel: 75,
+//   lastUpdated: "18 Jun 2026 • 10:42 AM",
+//   lastService: "12 Jun 2026",
+//   nextService: "150 hrs remaining",
+//   maintenanceStatus: "Good",
+//   currentSite: "Mumbai User",
+//   lastSeen: "5 mins ago",
+// };
+// interface AssetTableProps {
+//   data: Asset[];
+// }
+const UsersPage = () => {
   const {data} = useUsers();
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);

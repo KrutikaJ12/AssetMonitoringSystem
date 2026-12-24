@@ -1,5 +1,5 @@
 
-import React, { memo } from "react";
+import { memo } from "react";
 
 export interface TabItem {
   key: string;

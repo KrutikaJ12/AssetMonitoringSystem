@@ -1,8 +1,17 @@
-type NavItem = {
+import type { ReactNode } from "react";
+
+export type NavItem = {
   name: string;
-//   icon: React.ReactNode;
+  icon?: ReactNode;
   path?: string;
-  subItems?: { name: string; path: string; pro?: boolean; new?: boolean;hideForCustomerOne?: boolean; }[];
+  moduleCode?: string;
+  subItems?: {
+    name: string;
+    path: string;
+    pro?: boolean;
+    new?: boolean;
+    hideForCustomerOne?: boolean;
+  }[];
 };
 
 // export const adminMenu: NavItem[] = [

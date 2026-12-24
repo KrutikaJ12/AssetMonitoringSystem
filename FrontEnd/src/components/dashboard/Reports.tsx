@@ -6,17 +6,17 @@ import {
   TableRow,
 } from "../ui/table";
 import { SectionCard } from "../cards/SectionCard";
-import DatePicker from "../form/date-picker";
 import { useState } from "react";
-import Label from "../form/Label";
-import Button from "../ui/button/Button";
 import { Download } from "lucide-react";
 import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
 import { useAuth } from "../../hooks/useAuth";
 import { Link, useLocation, useSearchParams } from "react-router";
 import ReportFilter from "../Reports/ReportFilter";
-import { useAssetReportDetails, useAssetSummaryReports } from "../../hooks/useReports";
+import {
+  useAssetReportDetails,
+  useAssetSummaryReports,
+} from "../../hooks/useReports";
 
 interface Reports {
   siteName: string;
@@ -25,118 +25,40 @@ interface Reports {
   endDate: string;
   duration: string;
 }
+interface ReportItem {
+  SiteName: string;
+  AssetID: number;
+  AssetCode: string;
+  StartDate: string;
+  EndDate: string;
+  WorkingHours: number;
+  FuelConsumedLitres: number | null;
+}
 
-// const reportsData: Reports[] = [
-//   {
-//     siteName: "Mumbai",
-//     vehicaleNo: "MH43CK3346",
-//     startDate: "2026-06-15 08:00 AM",
-//     endDate: "2026-06-15 05:30 PM",
-//     duration: "9h 30m",
-//   },
-//   {
-//     siteName: "Pune",
-//     vehicaleNo: "MH12AB5678",
-//     startDate: "2026-06-14 07:45 AM",
-//     endDate: "2026-06-14 04:15 PM",
-//     duration: "8h 30m",
-//   },
-//   {
-//     siteName: "Nashik",
-//     vehicaleNo: "MH15XY9087",
-//     startDate: "2026-06-13 09:00 AM",
-//     endDate: "2026-06-13 06:00 PM",
-//     duration: "9h",
-//   },
-//   {
-//     siteName: "Nagpur",
-//     vehicaleNo: "MH31PQ1122",
-//     startDate: "2026-06-12 08:30 AM",
-//     endDate: "2026-06-12 05:00 PM",
-//     duration: "8h 30m",
-//   },
-//   {
-//     siteName: "Mumbai",
-//     vehicaleNo: "MH01ZZ7788",
-//     startDate: "2026-06-11 07:00 AM",
-//     endDate: "2026-06-11 03:30 PM",
-//     duration: "8h 30m",
-//   },
-// ];
+interface ReportFilters {
+  assetId: number;
+  fromDate: string;
+  toDate: string;
+  reportType: "day" | "week" | "month";
+}
 
-// ================= xL EXPORT FUNCTION =================
-const handleExport = () => {
-  const headers = [
-    "Site Name",
-    "Vehicle No",
-    "Start Date",
-    "End Date",
-    "Duration",
-  ];
 
-  const csvData = reportsData
-    .map((rdata) =>
-      [
-        rdata.siteName,
-        rdata.vehicaleNo,
-        rdata.startDate,
-        rdata.endDate,
-        rdata.duration,
-      ].join(","),
-    )
-    .join("\n");
 
-  const blob = new Blob([[headers.join(","), csvData].join("\n")], {
-    type: "text/csv",
-  });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = "reports_data.csv";
-  link.click();
-
-  // setToastType("success");
-  // setToastMessage("Data exported successfully!");
-  // setTimeout(() => setToastMessage(null), 3000);
-};
-
-// ================= PDF EXPORT FUNCTION =================
-const handlePdfExport = () => {
-  const doc = new jsPDF();
-
-  doc.setFontSize(16);
-  doc.text("Vehicle Reports", 14, 15);
-
-  autoTable(doc, {
-    startY: 25,
-    head: [["Site Name", "Vehicle No", "Start Date", "End Date", "Duration"]],
-    body: reportsData.map((item) => [
-      item.siteName,
-      item.vehicaleNo,
-      item.startDate,
-      item.endDate,
-      item.duration,
-    ]),
-    theme: "grid",
-  });
-
-  doc.save("Vehicle_Reports.pdf");
-};
 // =======================================================
 const formatDisplayDate = (date?: Date | string) => {
-    if (!date) return "";
+  if (!date) return "";
 
-    const parsedDate = date instanceof Date ? date : new Date(date);
+  const parsedDate = date instanceof Date ? date : new Date(date);
 
-    if (Number.isNaN(parsedDate.getTime())) {
-        return "";
-    }
+  if (Number.isNaN(parsedDate.getTime())) {
+    return "";
+  }
 
-    const day = String(parsedDate.getDate()).padStart(2, "0");
-    const month = String(parsedDate.getMonth() + 1).padStart(2, "0");
-    const year = parsedDate.getFullYear();
+  const day = String(parsedDate.getDate()).padStart(2, "0");
+  const month = String(parsedDate.getMonth() + 1).padStart(2, "0");
+  const year = parsedDate.getFullYear();
 
-    return `${year}-${month}-${day}`;
+  return `${year}-${month}-${day}`;
 };
 const Reports = () => {
   const [reportFilters, setReportFilters] = useState<{
@@ -149,29 +71,79 @@ const Reports = () => {
   const location = useLocation();
 
   const { hasPermission } = useAuth();
-  const {
-    mutate: generateAssetSummary,
-    data: reportsData,
-    isPending,
-  } = useAssetSummaryReports();
- const [searchParams] = useSearchParams();
+  const { mutate: generateAssetSummary, data: reportsData } =
+    useAssetSummaryReports();
+  const [searchParams] = useSearchParams();
 
-const params = {
+  const params = {
     assetId: Number(searchParams.get("assetId")),
     fromDate: searchParams.get("fromDate") || "",
     toDate: searchParams.get("toDate") || "",
-    reportType: searchParams.get("reportType") as
-        | "day"
-        | "week"
-        | "month",
-};
+    reportType: searchParams.get("reportType") as "day" | "week" | "month",
+  };
+  // ================= xL EXPORT FUNCTION =================
+  const handleExport = () => {
+    const headers = [
+      "Site Name",
+      "Vehicle No",
+      "Start Date",
+      "End Date",
+      "Duration",
+    ];
 
-const { data, isLoading, error } = useAssetReportDetails(params);
-  const handleGenerate = (filters) => {
+    const csvData = reportsData
+      .map((rdata) =>
+        [
+          rdata.siteName,
+          rdata.vehicaleNo,
+          rdata.startDate,
+          rdata.endDate,
+          rdata.duration,
+        ].join(","),
+      )
+      .join("\n");
+
+    const blob = new Blob([[headers.join(","), csvData].join("\n")], {
+      type: "text/csv",
+    });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "reports_data.csv";
+    link.click();
+
+    // setToastType("success");
+    // setToastMessage("Data exported successfully!");
+    // setTimeout(() => setToastMessage(null), 3000);
+  };
+  // ================= PDF EXPORT FUNCTION =================
+  const handlePdfExport = () => {
+    const doc = new jsPDF();
+
+    doc.setFontSize(16);
+    doc.text("Vehicle Reports", 14, 15);
+
+    autoTable(doc, {
+      startY: 25,
+      head: [["Site Name", "Vehicle No", "Start Date", "End Date", "Duration"]],
+      body: reportsData.map((item) => [
+        item.siteName,
+        item.vehicaleNo,
+        item.startDate,
+        item.endDate,
+        item.duration,
+      ]),
+      theme: "grid",
+    });
+
+    doc.save("Vehicle_Reports.pdf");
+  };
+  const { data } = useAssetReportDetails(params);
+  const handleGenerate = (filters: ReportFilters) => {
     setReportFilters(filters);
     generateAssetSummary(filters);
   };
-  console.log("reports", reportsData,data);
+  console.log("reports", reportsData, data);
   const reportHeading =
     location.pathname === "/admin/reports/daily-usage"
       ? "Assets Daily Usage Reports"
@@ -212,7 +184,7 @@ const { data, isLoading, error } = useAssetReportDetails(params);
       </div> */}
       <ReportFilter showReportType onGenerate={handleGenerate} />
       <div className=" mt-6">
-        <SectionCard>
+        <SectionCard title="Asset Reports">
           <div className="mb-5 flex justify-start gap-6">
             {hasPermission("REPORT_EXPORT") && (
               <button
@@ -300,8 +272,8 @@ const { data, isLoading, error } = useAssetReportDetails(params);
               {/* Table Body */}
 
               <TableBody className="divide-y divide-gray-100 dark:divide-gray-800">
-                {reportsData?.data?.map((data) => (
-                  <TableRow className="">
+                {reportsData.map((data) => (
+                  <TableRow key={`${data.AssetID}-${data.StartDate}`}>
                     {/* <TableCell className="py-3"> */}
                     {/* <div className="flex items-center gap-3">
                       {/* <div className="h-[50px] w-[50px] overflow-hidden rounded-md">

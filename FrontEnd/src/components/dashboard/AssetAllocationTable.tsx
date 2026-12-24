@@ -145,7 +145,7 @@ const AssetAllocationTable = () => {
 
             <TableBody className="divide-y divide-gray-100 dark:divide-gray-800">
               {assetAllocationData.map((site) => (
-                <TableRow key={site.id} className="">
+                <TableRow key={site.assetId} className="">
                   <TableCell className="py-3">
                     <div className="flex items-center gap-3">
                       {/* <div className="h-[50px] w-[50px] overflow-hidden rounded-md">

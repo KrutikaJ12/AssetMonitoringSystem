@@ -1,16 +1,25 @@
-import {
-  Clock,
-  Target,
-  TrendingUp,
-  Play,
-  Pause,
-  Wrench,
-  XCircle,
-} from "lucide-react";
+import { Clock, Target, TrendingUp, Play, Pause, XCircle } from "lucide-react";
 import Chart from "react-apexcharts";
 import { ApexOptions } from "apexcharts";
+interface WorkingHoursAsset {
+  assetId: number;
+  assetName: string;
+  workingHours: number;
+}
 
-export default function WorkingHoursCard({data}:any) {
+interface WorkingHoursData {
+  summary?: {
+    workingHours?: number;
+    idleHours?: number;
+    stoppedHours?: number;
+  };
+  topAssets?: WorkingHoursAsset[];
+}
+
+interface WorkingHoursCardProps {
+  data?: WorkingHoursData | null;
+}
+export default function WorkingHoursCard({ data }: WorkingHoursCardProps) {
   const series = [75];
   const options: ApexOptions = {
     colors: ["#465FFF"],
@@ -59,29 +68,32 @@ export default function WorkingHoursCard({data}:any) {
     },
     labels: ["Progress"],
   };
-//   let topAssets=data?.topAssets;
-//   const maxHours = Math.max(
-//   ...topAssets.map((asset) => asset.workingHours)
-// );
-//    topAssets=topAssets.map((asset)=>({
-//     ...asset,
-//      percentage: (asset.workingHours / maxHours) * 100,
-//    }))
-//    let topAssets = data || [];
+  //   let topAssets=data?.topAssets;
+  //   const maxHours = Math.max(
+  //   ...topAssets.map((asset) => asset.workingHours)
+  // );
+  //    topAssets=topAssets.map((asset)=>({
+  //     ...asset,
+  //      percentage: (asset.workingHours / maxHours) * 100,
+  //    }))
+  //    let topAssets = data || [];
 
-// const maxHours = Math.max(
-//   ...topAssets.map((asset) => asset.workingHours),
-//   0
-// );
+  // const maxHours = Math.max(
+  //   ...topAssets.map((asset) => asset.workingHours),
+  //   0
+  // );
 
-//  topAssets = topAssets.map((asset) => ({
-//   ...asset,
-//   percentage:
-//     maxHours > 0
-//       ? (asset.workingHours / maxHours) * 100
-//       : 0,
-// }));
-const topAssets = [];
+  //  topAssets = topAssets.map((asset) => ({
+  //   ...asset,
+  //   percentage:
+  //     maxHours > 0
+  //       ? (asset.workingHours / maxHours) * 100
+  //       : 0,
+  // }));
+  // const topAssets = [];
+  const topAssets = data?.topAssets ?? [];
+
+  const maxHours = Math.max(...topAssets.map((asset) => asset.workingHours), 0);
   return (
     <div className="flex justify-evenly w-full">
       <div className=" border shadow-xl shadow-gray-200 rounded-xl p-8">
@@ -151,8 +163,6 @@ const topAssets = [];
           </div>
         </div>
         {/* Status */}
-
-        
       </div>
 
       {/* Top Assets */}
@@ -164,7 +174,9 @@ const topAssets = [];
               <span>Running</span>
             </div>
 
-            <span className="font-semibold">{data?.summary.workingHours} h</span>
+            <span className="font-semibold">
+              {data?.summary?.workingHours} h
+            </span>
           </div>
 
           <div className="flex items-center justify-between rounded-xl border p-4">
@@ -173,7 +185,7 @@ const topAssets = [];
               <span>Idle</span>
             </div>
 
-            <span className="font-semibold">{data?.summary.idleHours} h</span>
+            <span className="font-semibold">{data?.summary?.idleHours} h</span>
           </div>
 
           {/* <div className="flex items-center justify-between rounded-xl border p-4">
@@ -191,42 +203,45 @@ const topAssets = [];
               <span>Stopped</span>
             </div>
 
-            <span className="font-semibold">{data?.summary.stoppedHours} h</span>
+            <span className="font-semibold">
+              {data?.summary?.stoppedHours} h
+            </span>
           </div>
         </div>
         <hr className="text-gray-600 my-6"></hr>
-      <div className="pb-4">
-        <div className="mb-5 flex items-center justify-between">
-          <h3 className="font-semibold">Top Assets by Working Hours</h3>
+        <div className="pb-4">
+          <div className="mb-5 flex items-center justify-between">
+            <h3 className="font-semibold">Top Assets by Working Hours</h3>
 
-          <button className="text-sm font-medium text-blue-600">
-            View All
-          </button>
-        </div>
+            <button className="text-sm font-medium text-blue-600">
+              View All
+            </button>
+          </div>
 
-        <div className="space-y-5">
-          {topAssets?.map((asset) => (
-            <div key={asset.assetId}>
-              <div className="mb-2 flex justify-between">
-                <span>{asset.assetName}</span>
+          <div className="space-y-5">
+            {topAssets?.map((asset) => (
+              <div key={asset.assetId}>
+                <div className="mb-2 flex justify-between">
+                  <span>{asset.assetName}</span>
 
-                <span className="font-semibold">{asset.workingHours} h</span>
+                  <span className="font-semibold">{asset.workingHours} h</span>
+                </div>
+
+                <div className="h-2 rounded-full bg-gray-200">
+                  <div
+                    className="h-2 rounded-full bg-blue-600"
+                    style={{
+                      width: `${
+                        maxHours > 0 ? (asset.workingHours / maxHours) * 100 : 0
+                      }%`,
+                    }}
+                  />
+                </div>
               </div>
-
-              <div className="h-2 rounded-full bg-gray-200">
-                <div
-                  className="h-2 rounded-full bg-blue-600"
-                  style={{
-                    width: `${asset.percentage}%`,
-                  }}
-                />
-              </div>
-            </div>
-          ))}
+            ))}
+          </div>
         </div>
       </div>
-      </div>
-      
     </div>
   );
 }

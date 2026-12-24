@@ -10,8 +10,38 @@ import { useCreateAsset, useUpdateAsset } from "../../hooks/useAssets";
 
 
 
+interface AssetOption {
+  SiteID: number;
+  SiteName: string;
+  AssetTypeID: number;
+  AssetTypeName: string;
+}
 
-const AssetModal = ({ isOpen, onClose, mode, assets, selectedAsset }) => {
+interface SelectedAsset {
+  AssetID: number;
+  AssetCode?: string;
+  AssetName?: string;
+  AssetTypeID?: number | "";
+  RegistrationNo?: string;
+  SiteID?: number | "";
+  Status?: string;
+  OperatorName?: string;
+}
+
+interface AssetModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  mode: "add" | "edit" | "view";
+  assets: AssetOption[];
+  selectedAsset?: SelectedAsset | null;
+}
+const AssetModal = ({
+  isOpen,
+  onClose,
+  mode,
+  assets,
+  selectedAsset,
+}: AssetModalProps) => {
   const createAssetMutation = useCreateAsset();
   const updateAssetMutation = useUpdateAsset()
   // const updateSiteMutation = useUpdateSite();
@@ -56,17 +86,17 @@ const AssetModal = ({ isOpen, onClose, mode, assets, selectedAsset }) => {
       label: "OFFLINE",
     },
   ];
-  const siteOptions = assets?.map((site) => ({
-    value: site.SiteID,
-    label: site.SiteName,
-  }));
+const siteOptions = assets?.map((site) => ({
+  value: String(site.SiteID),
+  label: site.SiteName,
+}));
   
 const assetTypeOptions = [
   ...new Map(
     assets?.map((asset) => [
       asset.AssetTypeID,
       {
-        value: asset.AssetTypeID,
+        value: String(asset.AssetTypeID),
         label: asset.AssetTypeName,
       },
     ]) ?? []
@@ -79,10 +109,10 @@ const assetTypeOptions = [
       setFormData({
         assetCode: selectedAsset.AssetCode || "",
         assetName: selectedAsset.AssetName || "",
-        assetTypeId: selectedAsset.AssetTypeID ?? "",
+        assetTypeId: String(selectedAsset.AssetTypeID ?? ""),
         regNo: selectedAsset.RegistrationNo ?? "",
-        siteId: selectedAsset.SiteID ?? "",
-        status: selectedAsset.Status ?? true,
+        siteId: String(selectedAsset.SiteID ?? ""),
+        status: selectedAsset.Status ?? "IDLE",
         operator:selectedAsset.OperatorName ?? "",
         
       });
@@ -111,19 +141,19 @@ const assetTypeOptions = [
     });
   }
 
-  if (mode === "edit") {
-    updateAssetMutation.mutate(
-      {
-        assetId: selectedAsset.AssetID,
-        assetData: formData,
+ if (mode === "edit" && selectedAsset) {
+  updateAssetMutation.mutate(
+    {
+      assetId: selectedAsset.AssetID,
+      assetData: formData,
+    },
+    {
+      onSuccess: () => {
+        onClose();
       },
-      {
-        onSuccess: () => {
-          onClose(); // ✅ Update Asset ke baad modal close
-        },
-      }
-    );
-  }
+    }
+  );
+}
 };
   return (
     <Modal isOpen={isOpen} onClose={onClose}>

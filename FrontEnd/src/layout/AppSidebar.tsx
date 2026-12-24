@@ -1,24 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router";
-import { menuConfig } from "../config/menuConfig";
-import { useAuth } from "../hooks/useAuth"
+import { menuConfig, type NavItem } from "../config/menuConfig";
+import { useAuth } from "../hooks/useAuth";
 // Assume these icons are imported from an icon library
 import {
   BoxCubeIcon,
-  CalenderIcon,
   ChevronDownIcon,
-  GridIcon,
-  HorizontaLDots,
-  ListIcon,
-  PageIcon,
   PieChartIcon,
   PlugInIcon,
-  TableIcon,
-  UserCircleIcon,
 } from "../icons";
 import { useSidebar } from "../context/SidebarContext";
-import SidebarWidget from "./SidebarWidget";
-
+// import SidebarWidget from "./SidebarWidget";
 
 // type NavItem = {
 //   name: string;
@@ -145,13 +137,14 @@ const othersItems: NavItem[] = [
   },
 ];
 
-
-
 const AppSidebar: React.FC = () => {
   const { hasModule, user } = useAuth();
   const { isExpanded, isMobileOpen, isHovered, setIsHovered } = useSidebar();
   const location = useLocation();
-  let role = "admin";
+  type MenuRole = "admin" | "siteManager" | "operator";
+
+  let role: MenuRole = "admin";
+
   if (location.pathname.startsWith("/siteManager")) {
     role = "siteManager";
   } else if (location.pathname.startsWith("/operator")) {
@@ -160,57 +153,58 @@ const AppSidebar: React.FC = () => {
 
   // 👇 YAHAN SE START: CustomerID === 1 par BMS reports hide karein
 
-const currentCustomerId = Number(
-  (user as {
-    customerId?: number;
-    CustomerID?: number;
-  } | null)?.customerId ??
-    (user as {
-      customerId?: number;
-      CustomerID?: number;
-    } | null)?.CustomerID ??
-    localStorage.getItem("customerId") ??
-    localStorage.getItem("CustomerID")
-);
-
-const isBmsReport = (entry: {
-  name?: string;
-  path?: string;
-}) => {
-  const name = (entry.name || "").toLowerCase();
-  const path = (entry.path || "").toLowerCase();
-
-  return (
-    name.includes("bms") ||
-    path.includes("bmssummaryreport") ||
-    path.includes("bmscellreport")
+  const currentCustomerId = Number(
+    (
+      user as {
+        customerId?: number;
+        CustomerID?: number;
+      } | null
+    )?.customerId ??
+      (
+        user as {
+          customerId?: number;
+          CustomerID?: number;
+        } | null
+      )?.CustomerID ??
+      localStorage.getItem("customerId") ??
+      localStorage.getItem("CustomerID"),
   );
-};
 
-const navItems = menuConfig[role]
-  .filter((item) => {
-    if (!item.moduleCode) return true;
-    return hasModule(item.moduleCode);
-  })
-  .map((item) => {
-    if (!item.subItems) return item;
+  const isBmsReport = (entry: { name?: string; path?: string }) => {
+    const name = (entry.name || "").toLowerCase();
+    const path = (entry.path || "").toLowerCase();
 
-    return {
-      ...item,
-      subItems: item.subItems.filter((sub) => {
-        // CustomerID 2: Only BMS reports
-        if (currentCustomerId === 2) {
-          return isBmsReport(sub);
-        }
+    return (
+      name.includes("bms") ||
+      path.includes("bmssummaryreport") ||
+      path.includes("bmscellreport")
+    );
+  };
 
-        // Other customers: All reports
-        return true;
-      }),
-    };
-  });
+  const navItems = menuConfig[role]
+    .filter((item) => {
+      if (!item.moduleCode) return true;
+      return hasModule(item.moduleCode);
+    })
+    .map((item) => {
+      if (!item.subItems) return item;
+
+      return {
+        ...item,
+        subItems: item.subItems.filter((sub) => {
+          // CustomerID 2: Only BMS reports
+          if (currentCustomerId === 2) {
+            return isBmsReport(sub);
+          }
+
+          // Other customers: All reports
+          return true;
+        }),
+      };
+    });
 
   // 👆 YAHAN TAK
-console.log("navItems",navItems)
+  console.log("navItems", navItems);
   const [openSubmenu, setOpenSubmenu] = useState<{
     type: "main" | "others";
     index: number;
@@ -418,38 +412,35 @@ console.log("navItems",navItems)
           !isExpanded && !isHovered ? "lg:justify-center" : "justify-start"
         }`}
       >
-       <Link
-  to="/"
-  className="flex justify-center items-center w-full"
->
-  {isExpanded || isHovered || isMobileOpen ? (
-    <div className="flex justify-center items-center w-full">
-      <img
-        className="dark:hidden"
-        src="/images/logo/algo-logo.png"
-        alt="Logo"
-        width={80}
-        height={20}
-      />
+        <Link to="/" className="flex justify-center items-center w-full">
+          {isExpanded || isHovered || isMobileOpen ? (
+            <div className="flex justify-center items-center w-full">
+              <img
+                className="dark:hidden"
+                src="/images/logo/algo-logo.png"
+                alt="Logo"
+                width={80}
+                height={20}
+              />
 
-      <img
-        className="hidden dark:block"
-        src="/images/logo/algo-logo.png"
-        alt="Logo"
-        width={150}
-        height={20}
-      />
-    </div>
-  ) : (
-    <img
-      src="/images/logo/algo-logo.png"
-      alt="Logo"
-      width={32}
-      height={20}
-      className="mx-auto"
-    />
-  )}
-</Link>
+              <img
+                className="hidden dark:block"
+                src="/images/logo/algo-logo.png"
+                alt="Logo"
+                width={150}
+                height={20}
+              />
+            </div>
+          ) : (
+            <img
+              src="/images/logo/algo-logo.png"
+              alt="Logo"
+              width={32}
+              height={20}
+              className="mx-auto"
+            />
+          )}
+        </Link>
       </div>
       <div className="flex flex-col overflow-y-auto duration-300 ease-linear no-scrollbar relative">
         <nav className="mb-32">

@@ -4,21 +4,65 @@
 // Store authentication state.
 // Provide values.
 import { createContext, useCallback, useMemo, useState } from "react";
+import type { ReactNode } from "react";
+interface AuthModule {
+  moduleCode: string;
+}
 
-export const AuthContext = createContext(null);
+interface AuthPermission {
+  PermissionCode: string;
+}
+
+interface AuthRole {
+  roleCode: string;
+}
+interface AuthUser {
+  fullName: string;
+  emailId: string;
+}
+
+interface AuthState {
+  accessToken: string | null;
+  user: AuthUser | null;
+  roles: AuthRole[];
+  permissions: AuthPermission[];
+  permissionCodes?: string[];
+  modules: AuthModule[];
+}
+
+interface AuthContextValue extends AuthState {
+  isAuthenticated: boolean;
+  setAuthentication: (data: LoginAuthData) => void;
+  clearAuthentication: () => void;
+  logout: () => Promise<void>;
+  hasPermission: (permissionCode: string) => boolean;
+  hasAnyPermission: (...permissionCodes: string[]) => boolean;
+  hasRole: (roleCode: string) => boolean;
+  hasModule: (moduleCode: string) => boolean;
+}
+interface LoginAuthData {
+  accessToken: string;
+  user: Record<string, unknown>;
+  roles?: AuthRole[];
+  permissions?: AuthPermission[];
+  permissionCodes?: string[];
+  modules?: AuthModule[];
+}
+export const AuthContext = createContext<AuthContextValue | null>(null);
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL;
 
 const STORAGE_KEY = "asset-monitoring-auth";
-const emptyAuthState = {
+const emptyAuthState: AuthState = {
   accessToken: null,
   user: null,
   roles: [],
   permissions: [],
+  permissionCodes: [],
   modules: [],
 };
 
-function loadStoredAuthentication() {
+function loadStoredAuthentication(): AuthState {
   try {
     const stored = localStorage.getItem(STORAGE_KEY);
 
@@ -34,97 +78,90 @@ function loadStoredAuthentication() {
   }
 }
 
-export function AuthProvider({ children }) {
-  const [authState, setAuthState] = useState(loadStoredAuthentication);
+export function AuthProvider({ children }: { children: ReactNode }) {
+  const [authState, setAuthState] = useState<AuthState>(
+    loadStoredAuthentication,
+  );
 
   const permissionSet = useMemo(
     () =>
-        new Set(
-            authState.permissions.map(
-                (permission) =>
-                    permission.PermissionCode
-            )
-        ),
-    [authState.permissions]
-);
+      new Set(
+        authState.permissions.map((permission) => permission.PermissionCode),
+      ),
+    [authState.permissions],
+  );
 
-  const saveAuthentication = useCallback((newState) => {
-    setAuthState(newState);
+  // const saveAuthentication = useCallback((newState) => {
+  //   setAuthState(newState);
 
-    sessionStorage.setItem(STORAGE_KEY, JSON.stringify(newState));
-  }, []);
- const setAuthentication = useCallback((data) => {
+  //   sessionStorage.setItem(STORAGE_KEY, JSON.stringify(newState));
+  // }, []);
+  const setAuthentication = useCallback((data: LoginAuthData) => {
     const newState = {
-        accessToken: data.accessToken,
-        user: data.user,
-        roles: data.roles || [],
-        permissions: data.permissions || [],
-        permissionCodes: data.permissionCodes || [],
-        modules: data.modules || []
+      accessToken: data.accessToken,
+      user: data.user,
+      roles: data.roles || [],
+      permissions: data.permissions || [],
+      permissionCodes: data.permissionCodes || [],
+      modules: data.modules || [],
     };
 
     setAuthState(newState);
 
-    localStorage.setItem(
-        "asset-monitoring-auth",
-        JSON.stringify(newState)
-    );
+    localStorage.setItem("asset-monitoring-auth", JSON.stringify(newState));
 
     // Add this line
-    localStorage.setItem(
-        "accessToken",
-        data.accessToken
-    );
-}, []);
+    localStorage.setItem("accessToken", data.accessToken);
+  }, []);
   const clearAuthentication = useCallback(() => {
-     setAuthState(emptyAuthState);
+    setAuthState(emptyAuthState);
 
-     localStorage.removeItem("asset-monitoring-auth");
+    localStorage.removeItem("asset-monitoring-auth");
     localStorage.removeItem("accessToken");
     // sessionStorage.removeItem(STORAGE_KEY);
   }, []);
 
-//   const login = useCallback(
-//     async (loginId, password) => {
-//       const response = await fetch(`${API_BASE_URL}/auth/login`, {
-//         method: "POST",
+  //   const login = useCallback(
+  //     async (loginId, password) => {
+  //       const response = await fetch(`${API_BASE_URL}/auth/login`, {
+  //         method: "POST",
 
-//         headers: {
-//           "Content-Type": "application/json",
-//         },
+  //         headers: {
+  //           "Content-Type": "application/json",
+  //         },
 
-//         body: JSON.stringify({
-//           loginId,
-//           password,
-//         }),
-//       });
+  //         body: JSON.stringify({
+  //           loginId,
+  //           password,
+  //         }),
+  //       });
 
-//       const result = await response.json();
+  //       const result = await response.json();
 
-//       if (!response.ok) {
-//         throw new Error(result.message || "Login failed.");
-//       }
+  //       if (!response.ok) {
+  //         throw new Error(result.message || "Login failed.");
+  //       }
 
-//       const newState = {
-//         accessToken: result.accessToken,
+  //       const newState = {
+  //         accessToken: result.accessToken,
 
-//         user: result.user,
+  //         user: result.user,
 
-//         roles: result.roles || [],
+  //         roles: result.roles || [],
 
-//         permissions: result.permissions || [],
+  //         permissions: result.permissions || [],
 
-//         permissionCodes: result.permissionCodes || [],
+  //         permissionCodes: result.permissionCodes || [],
 
-//         modules: result.modules || [],
-//       };
+  //         modules: result.modules || [],
+  //       };
 
-//       saveAuthentication(newState);
+  //       saveAuthentication(newState);
 
-//       return newState;
-//     },
-//     [saveAuthentication],
-//   );
+  //       return newState;
+  //     },
+  //     [saveAuthentication],
+  //   );
 
   const logout = useCallback(async () => {
     try {
@@ -145,27 +182,28 @@ export function AuthProvider({ children }) {
   }, [authState.accessToken, clearAuthentication]);
 
   const hasPermission = useCallback(
-    (permissionCode) => permissionSet.has(permissionCode),
+    (permissionCode: string) => permissionSet.has(permissionCode),
     [permissionSet],
   );
 
   const hasAnyPermission = useCallback(
-    (...permissionCodes) =>
+    (...permissionCodes: string[]) =>
       permissionCodes.some((code) => permissionSet.has(code)),
     [permissionSet],
   );
 
   const hasRole = useCallback(
-    (roleCode) => authState.roles.some((role) => role.roleCode === roleCode),
+    (roleCode: string) =>
+      authState.roles.some((role) => role.roleCode === roleCode),
     [authState.roles],
   );
   const hasModule = useCallback(
-    (moduleCode) =>
-        authState.modules.some(
-            (module) => module.moduleCode === moduleCode
-        ),
-    [authState.modules]
-);
+    (moduleCode: string): boolean =>
+      authState.modules.some(
+        (module: { moduleCode: string }) => module.moduleCode === moduleCode,
+      ),
+    [authState.modules],
+  );
   // const authFetch = useCallback(
   //     async (url, options = {}) => {
   //         if (!authState.accessToken) {
@@ -225,17 +263,17 @@ export function AuthProvider({ children }) {
       hasPermission,
       hasAnyPermission,
       hasRole,
-      hasModule
+      hasModule,
     }),
     [
-        authState,
-        setAuthentication,
-        clearAuthentication,
-        logout,
-        hasPermission,
-        hasAnyPermission,
-        hasRole,
-        hasModule
+      authState,
+      setAuthentication,
+      clearAuthentication,
+      logout,
+      hasPermission,
+      hasAnyPermission,
+      hasRole,
+      hasModule,
     ],
   );
 

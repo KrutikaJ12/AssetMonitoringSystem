@@ -12,7 +12,66 @@ import {
 } from "react-leaflet";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
+interface MapCoordinates {
+  Latitude?: number | string | null;
+  Longitude?: number | string | null;
+  latitude?: number | string | null;
+  longitude?: number | string | null;
+  lat?: number | string | null;
+  lng?: number | string | null;
+}
 
+interface MapAsset extends MapCoordinates {
+  AssetID?: number | string;
+  AssetId?: number | string;
+  AssetName?: string;
+  Name?: string;
+  AssetTypeName?: string;
+  AssetType?: string;
+  CurrentStatus?: string;
+  Status?: string;
+  SpeedKph?: number | string | null;
+}
+
+interface MapSite extends MapCoordinates {
+  SiteID: number | string;
+  SiteName?: string;
+  Name?: string;
+  LocationName?: string;
+  RadiusMeters?: number;
+  Assets?: MapAsset[];
+}
+
+interface MapSiteClickData extends MapCoordinates {
+  SiteName?: string;
+  LocationName?: string;
+  Assets?: MapAsset[];
+  SiteID?: number | string;
+  Name?: string;
+}
+
+interface LiveMapProps {
+  center?: {
+    lat?: number;
+    lng?: number;
+  };
+  siteName?: string;
+  locationName?: string;
+  geofenceRadius?: number;
+  sites?: MapSite[];
+  assets?: MapAsset[];
+  onAssetClick?: (asset: MapAsset) => void;
+  onSiteClick?: (site: MapSiteClickData) => void;
+}
+
+interface MapPosition {
+  lat: number;
+  lng: number;
+}
+
+interface SelectedLocation extends MapPosition {
+  address: string;
+}
 const createAssetMarker = (assetType = "") => {
   const type = String(assetType).toLowerCase();
 
@@ -75,12 +134,12 @@ const PRESET_COORDINATES = {
   thane: { lat: 19.21833, lng: 72.978088 },
 };
 
-const getCoordinates = (item) => ({
+const getCoordinates = (item?: MapCoordinates) => ({
   lat: Number(item?.Latitude ?? item?.latitude ?? item?.lat),
   lng: Number(item?.Longitude ?? item?.longitude ?? item?.lng),
 });
 
-const isValidCoordinates = (lat, lng) =>
+const isValidCoordinates = (lat: number, lng: number): boolean =>
   Number.isFinite(lat) &&
   Number.isFinite(lng) &&
   lat >= -90 &&
@@ -89,7 +148,7 @@ const isValidCoordinates = (lat, lng) =>
   lng <= 180 &&
   !(lat === 0 && lng === 0);
 
-const MapRecenter = ({ center }) => {
+const MapRecenter = ({ center }: { center: MapPosition }) => {
   const map = useMap();
 
   useEffect(() => {
@@ -99,7 +158,11 @@ const MapRecenter = ({ center }) => {
   return null;
 };
 
-const LocationMarker = ({ onLocationSelect }) => {
+const LocationMarker = ({
+  onLocationSelect,
+}: {
+  onLocationSelect: (lat: number, lng: number) => void;
+}) => {
   useMapEvents({
     click(e) {
       onLocationSelect(e.latlng.lat, e.latlng.lng);
@@ -109,46 +172,58 @@ const LocationMarker = ({ onLocationSelect }) => {
   return null;
 };
 
-const MapFitBounds = ({ sites, assets }) => {
+const MapFitBounds = ({
+  sites,
+  assets,
+}: {
+  sites: MapSite[];
+  assets: MapAsset[];
+}) => {
   const map = useMap();
 
-  useEffect(() => {
-    const points = [
-      ...sites.map(getCoordinates),
-      ...assets.map(getCoordinates),
-    ]
-      .filter(({ lat, lng }) => isValidCoordinates(lat, lng))
-      .map(({ lat, lng }) => [lat, lng]);
+ useEffect(() => {
+  const points: L.LatLngTuple[] = [
+    ...sites.map(getCoordinates),
+    ...assets.map(getCoordinates),
+  ]
+    .filter(({ lat, lng }) => isValidCoordinates(lat, lng))
+    .map(({ lat, lng }) => [lat, lng] as L.LatLngTuple);
 
-    if (points.length > 0) {
-      map.fitBounds(L.latLngBounds(points), {
-        padding: [50, 50],
-        maxZoom: 15,
-      });
-    }
-  }, [sites, assets, map]);
+  if (points.length > 0) {
+    map.fitBounds(L.latLngBounds(points), {
+      padding: [50, 50],
+      maxZoom: 15,
+    });
+  }
+}, [sites, assets, map]);
 
   return null;
 };
 
-const MapFitSiteAndAssets = ({ site, assets }) => {
+const MapFitSiteAndAssets = ({
+  site,
+  assets,
+}: {
+  site: MapPosition;
+  assets: MapAsset[];
+}) => {
   const map = useMap();
 
-  useEffect(() => {
-    const points = [
-      getCoordinates(site),
-      ...assets.map(getCoordinates),
-    ]
-      .filter(({ lat, lng }) => isValidCoordinates(lat, lng))
-      .map(({ lat, lng }) => [lat, lng]);
+useEffect(() => {
+  const points: L.LatLngTuple[] = [
+    getCoordinates(site),
+    ...assets.map(getCoordinates),
+  ]
+    .filter(({ lat, lng }) => isValidCoordinates(lat, lng))
+    .map(({ lat, lng }) => [lat, lng] as L.LatLngTuple);
 
-    if (points.length > 0) {
-      map.fitBounds(L.latLngBounds(points), {
-        padding: [50, 50],
-        maxZoom: 15,
-      });
-    }
-  }, [site.lat, site.lng, assets, map]);
+  if (points.length > 0) {
+    map.fitBounds(L.latLngBounds(points), {
+      padding: [50, 50],
+      maxZoom: 15,
+    });
+  }
+}, [site.lat, site.lng, assets, map]);
 
   return null;
 };
@@ -162,14 +237,17 @@ const LiveMap = ({
   assets = [],
   onAssetClick,
   onSiteClick,
-}) => {
-  const [mapCenter, setMapCenter] = useState({
-    lat: 19.07609,
-    lng: 72.877426,
-  });
+}: LiveMapProps) => {
+const [mapCenter, setMapCenter] = useState<MapPosition>({
+  lat: 19.07609,
+  lng: 72.877426,
+});
 
-  const [selectedLocation, setSelectedLocation] = useState(null);
-  const [loadingAddress, setLoadingAddress] = useState(false);
+
+const [selectedLocation, setSelectedLocation] =
+  useState<SelectedLocation | null>(null);
+
+const [loadingAddress, setLoadingAddress] = useState(false);
 
   const isAllSitesMode = sites.length > 0;
 
@@ -195,7 +273,9 @@ const LiveMap = ({
 
     const searchKey = (locationName || siteName || "").toLowerCase();
 
-    for (const key in PRESET_COORDINATES) {
+   for (const key of Object.keys(
+  PRESET_COORDINATES,
+) as Array<keyof typeof PRESET_COORDINATES>) {
       if (searchKey.includes(key)) {
         setMapCenter(PRESET_COORDINATES[key]);
         return;
@@ -203,7 +283,7 @@ const LiveMap = ({
     }
   }, [center?.lat, center?.lng, siteName, locationName]);
 
-  const handleLocationSelect = async (lat, lng) => {
+const handleLocationSelect = async (lat: number, lng: number) => {
     setSelectedLocation({
       lat,
       lng,
@@ -237,11 +317,11 @@ const LiveMap = ({
 
   const activePosition = selectedLocation || mapCenter;
 
-  const handleSiteClick = (site) => {
+const handleSiteClick = (site: MapSiteClickData) => {
     onSiteClick?.(site);
   };
 
-  const handleAssetClick = (asset) => {
+ const handleAssetClick = (asset: MapAsset) => {
     onAssetClick?.(asset);
   };
 

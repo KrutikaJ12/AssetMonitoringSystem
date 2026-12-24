@@ -126,44 +126,44 @@ export default function AssetCluster({
       <div className="-mt-2 h-px bg-gradient-to-r from-slate-500 via-slate-300 to-slate-500" />
 
       {/* Battery: voltage/current | Fuel: RPM/speed */}
-      <div className="grid grid-cols-2 divide-x divide-slate-600">
-        <Metric
-        //   label={isBattery ? "Voltage" : "Engine RPM"}
-          value={isBattery ? formatValue(voltage) : formatValue(engineRpm, 0)}
-          unit={isBattery ? "V" : "RPM"}
-        />
+     <div className="grid grid-cols-2 divide-x divide-slate-600">
+  <Metric
+    label={isBattery ? "Voltage" : "Engine RPM"}
+    value={isBattery ? formatValue(voltage) : formatValue(engineRpm, 0)}
+    unit={isBattery ? "V" : "RPM"}
+  />
 
-        <Metric
-        //   label={isBattery ? "Current" : "Speed"}
-          value={isBattery ? formatValue(current) : formatValue(speed)}
-          unit={isBattery ? "A" : "km/h"}
-        />
-      </div>
+  <Metric
+    label={isBattery ? "Current" : "Speed"}
+    value={isBattery ? formatValue(current) : formatValue(speed)}
+    unit={isBattery ? "A" : "km/h"}
+  />
+</div>
 
       <div className="h-px bg-slate-700" />
 
       {/* Battery: power | Fuel: temperature */}
       <div className="grid grid-cols-2 divide-x divide-slate-600 py-4">
-        <Metric
-        //   label={isBattery ? "Power" : "Engine temperature"}
-          value={
-            isBattery
-              ? formatValue(power, 2)
-              : formatValue(temperature, 0)
-          }
-          unit={isBattery ? "W" : "°C"}
-        />
+  <Metric
+    label={isBattery ? "Power" : "Engine temperature"}
+    value={
+      isBattery
+        ? formatValue(power, 2)
+        : formatValue(temperature, 0)
+    }
+    unit={isBattery ? "W" : "°C"}
+  />
 
-        <Metric
-        //   label={isBattery ? "Temperature" : "Operating hours"}
-          value={
-            isBattery
-              ? formatValue(temperature, 0)
-              : formatValue(operatingHours)
-          }
-          unit={isBattery ? "°C" : "h"}
-        />
-      </div>
+  <Metric
+    label={isBattery ? "Temperature" : "Operating hours"}
+    value={
+      isBattery
+        ? formatValue(temperature, 0)
+        : formatValue(operatingHours)
+    }
+    unit={isBattery ? "°C" : "h"}
+  />
+</div>
 
       <div className="h-px bg-slate-700" />
 
@@ -187,7 +187,7 @@ interface MetricProps {
   unit: string;
 }
 
-function Metric({ label="", value, unit }: MetricProps) {
+function Metric({ label, value, unit }: MetricProps) {
   return (
     <div className="min-w-0 px-2 py-3 text-center sm:px-4">
       <div className="text-xs text-slate-400 sm:text-sm">{label}</div>

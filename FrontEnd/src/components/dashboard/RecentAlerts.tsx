@@ -1,4 +1,3 @@
-import { GroupIcon } from "../../icons";
 
 // const alerts = [
 //   {
@@ -27,12 +26,30 @@ import { GroupIcon } from "../../icons";
 //   },
 // ];
 
-const colorMap = {
+import { GroupIcon } from "../../icons";
+
+type AlertLevel = "High" | "Critical" | "Medium";
+
+interface RecentAlert {
+  id: number | string;
+  alertType: string;
+  assetName: string;
+  alertMessage: string;
+  time: string;
+  alertLevel: AlertLevel;
+}
+
+interface RecentAlertsProps {
+  data?: RecentAlert[] | null;
+}
+
+const colorMap: Record<AlertLevel, string> = {
   High: "bg-red-100 text-red-600",
   Critical: "bg-red-300 text-red-700",
   Medium: "bg-yellow-100 text-yellow-600",
 };
-export const RecentAlerts = ({data}:any) => (
+
+export const RecentAlerts = ({ data }: RecentAlertsProps) => (
   <div className="space-y-3">
     {data?.map((alert) => (
       <div
@@ -67,6 +84,6 @@ export const RecentAlerts = ({data}:any) => (
           </span>
         </div>
       </div>
-    ))} 
+    ))}
   </div>
 );
