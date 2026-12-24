@@ -134,18 +134,18 @@ export const adminMenu: NavItem[] = [
       path: "/admin/reports/stopreport",
       pro: false,
     },
-     {
-      name: "Bms Summary Report",
-      path: "/admin/reports/bmssummaryreport",
-      pro: false,
-      hideForCustomerOne: true,
-    },
-     {
-      name: "Bms Cell Report",
-      path: "/admin/reports/bmscellreport",
-      pro: false,
-      hideForCustomerOne: true,
-    },
+    //  {
+    //   name: "Bms Summary Report",
+    //   path: "/admin/reports/bmssummaryreport",
+    //   pro: false,
+    //   hideForCustomerOne: true,
+    // },
+    //  {
+    //   name: "Bms Cell Report",
+    //   path: "/admin/reports/bmscellreport",
+    //   pro: false,
+    //   hideForCustomerOne: true,
+    // },
   ],
 },
   {
