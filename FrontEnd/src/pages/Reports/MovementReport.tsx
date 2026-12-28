@@ -10,6 +10,28 @@ import { useMovementReports } from "../../hooks/useReports";
 // MOVEMENT REPORT DATA TYPE
 // =======================================================
 
+interface ReportFilterValues {
+  assetId: number;
+  fromDate: string;
+  toDate: string;
+  reportType: "day" | "week" | "month";
+}
+
+interface MovementApiItem {
+  Id?: number;
+  AssetId?: string;
+  StartDate?: string | Date;
+  StartTime?: string;
+  StartLocation?: string;
+  Event?: string;
+  EndDate?: string | Date;
+  EndTime?: string;
+  EndLocation?: string;
+  Duration?: string;
+  MaxSpeedLocation?: string;
+  DriverName?: string;
+}
+
 interface MovementReportData {
   id?: number;
   assetId: string;
@@ -30,9 +52,9 @@ interface MovementReportData {
 // =======================================================
 
 const MovementReport = () => {
-  const [assetId] = useState("");
-  const [startDate] = useState<Date | undefined>();
-  const [endDate] = useState<Date | undefined>();
+  const [assetId, setAssetId] = useState("");
+  const [startDate, setStartDate] = useState<Date | undefined>();
+  const [endDate, setEndDate] = useState<Date | undefined>();
 
   // =====================================================
   // API DATA
@@ -54,9 +76,11 @@ const MovementReport = () => {
   // id, assetId, startDate, startTime, ...
   // =====================================================
 
-  const reportsData: MovementReportData[] = (
-    response?.data ?? []
-  ).map((item: any) => ({
+  const rawRows: MovementApiItem[] = Array.isArray(response?.data)
+    ? response.data
+    : [];
+
+  const reportsData: MovementReportData[] = rawRows.map((item) => ({
     id: item.Id,
 
     assetId: item.AssetId ?? "",
@@ -93,11 +117,16 @@ const MovementReport = () => {
   // GENERATE REPORT
   // =====================================================
 
-  const handleGenerate = () => {
+  const handleGenerate = (filters: ReportFilterValues) => {
+    setAssetId(String(filters.assetId));
+    setStartDate(filters.fromDate ? new Date(filters.fromDate) : undefined);
+    setEndDate(filters.toDate ? new Date(filters.toDate) : undefined);
+
     console.log({
       assetId,
       startDate,
       endDate,
+      filters,
     });
   };
 
@@ -328,7 +357,7 @@ const MovementReport = () => {
 
       {/* FILTER */}
 
-      <ReportFilter reportSection/>
+      <ReportFilter reportSection onGenerate={handleGenerate} />
 
       {/* TABLE CARD */}
 

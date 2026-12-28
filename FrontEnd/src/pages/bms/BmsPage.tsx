@@ -33,7 +33,6 @@ interface BatteryInfo {
   BatteryID: string;
   BatterySerialNo: string;
   CustomerID: number;
-  CustomerID: number;
   BMSIdentifier: string;
   BatteryChemistry: string;
   NominalVoltageV: number;
@@ -1168,3 +1167,4 @@ const BmsTrendChart = memo(function BmsTrendChart({
     </div>
   );
 });
+        

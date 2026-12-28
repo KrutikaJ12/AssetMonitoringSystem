@@ -6,6 +6,28 @@ import autoTable from "jspdf-autotable";
 
 import { useStopReports } from "../../hooks/useReports";
 
+interface ReportFilterValues {
+  assetId: number;
+  fromDate: string;
+  toDate: string;
+  reportType: "day" | "week" | "month";
+}
+
+interface StopApiItem {
+  Id?: number;
+  AssetId?: string;
+  StartDate?: string | Date;
+  StartTime?: string;
+  StartLocation?: string;
+  Event?: string;
+  EndDate?: string | Date;
+  EndTime?: string;
+  EndLocation?: string;
+  Duration?: string;
+  MaxSpeedLocation?: string;
+  DriverName?: string;
+}
+
 interface StopReportData {
   id?: number;
   assetId: string;
@@ -22,9 +44,9 @@ interface StopReportData {
 }
 
 const StopReport = () => {
-  const [assetId] = useState("");
-  const [startDate] = useState<Date | undefined>();
-  const [endDate] = useState<Date | undefined>();
+  const [assetId, setAssetId] = useState("");
+  const [startDate, setStartDate] = useState<Date | undefined>();
+  const [endDate, setEndDate] = useState<Date | undefined>();
 
   console.log("====================================");
   console.log("STOP REPORT COMPONENT RENDERED");
@@ -66,30 +88,32 @@ const StopReport = () => {
     }
   }, [response]);
 
-  const reportsData: StopReportData[] = (response?.data ?? []).map(
-    (item: any) => {
-      console.log("STOP REPORT API ITEM:", item);
+  const rawRows: StopApiItem[] = Array.isArray(response?.data)
+    ? response.data
+    : [];
 
-      return {
-        id: item.Id,
-        assetId: item.AssetId ?? "",
-        startDate: item.StartDate
-          ? new Date(item.StartDate).toLocaleDateString("en-GB")
-          : "",
-        startTime: item.StartTime ?? "",
-        startLocation: item.StartLocation ?? "",
-        event: item.Event ?? "",
-        endDate: item.EndDate
-          ? new Date(item.EndDate).toLocaleDateString("en-GB")
-          : "",
-        endTime: item.EndTime ?? "",
-        endLocation: item.EndLocation ?? "",
-        duration: item.Duration ?? "",
-        maxSpeedLocation: item.MaxSpeedLocation ?? "",
-        driverName: item.DriverName ?? "",
-      };
-    }
-  );
+  const reportsData: StopReportData[] = rawRows.map((item) => {
+    console.log("STOP REPORT API ITEM:", item);
+
+    return {
+      id: item.Id,
+      assetId: item.AssetId ?? "",
+      startDate: item.StartDate
+        ? new Date(item.StartDate).toLocaleDateString("en-GB")
+        : "",
+      startTime: item.StartTime ?? "",
+      startLocation: item.StartLocation ?? "",
+      event: item.Event ?? "",
+      endDate: item.EndDate
+        ? new Date(item.EndDate).toLocaleDateString("en-GB")
+        : "",
+      endTime: item.EndTime ?? "",
+      endLocation: item.EndLocation ?? "",
+      duration: item.Duration ?? "",
+      maxSpeedLocation: item.MaxSpeedLocation ?? "",
+      driverName: item.DriverName ?? "",
+    };
+  });
 
   console.log("====================================");
   console.log("STOP REPORT MAPPED DATA");
@@ -97,12 +121,17 @@ const StopReport = () => {
   console.log("REPORTS DATA:", reportsData);
   console.log("REPORTS DATA LENGTH:", reportsData.length);
 
-  const handleGenerate = () => {
+  const handleGenerate = (filters: ReportFilterValues) => {
+    setAssetId(String(filters.assetId));
+    setStartDate(filters.fromDate ? new Date(filters.fromDate) : undefined);
+    setEndDate(filters.toDate ? new Date(filters.toDate) : undefined);
+
     console.log("STOP REPORT - GENERATE CLICKED");
     console.log({
       assetId,
       startDate,
       endDate,
+      filters,
     });
   };
 
@@ -261,7 +290,7 @@ const StopReport = () => {
           </p>
         </div>
 
-        <ReportFilter />
+        <ReportFilter reportSection onGenerate={handleGenerate} />
 
         <div className="mt-6 rounded-2xl border border-gray-200 bg-white p-8 text-center dark:border-gray-800 dark:bg-white/[0.03]">
           <p className="text-sm text-gray-500 dark:text-gray-400">
@@ -294,7 +323,7 @@ const StopReport = () => {
           </p>
         </div>
 
-        <ReportFilter />
+        <ReportFilter reportSection onGenerate={handleGenerate} />
 
         <div className="mt-6 rounded-2xl border border-red-200 bg-red-50 p-6 text-center dark:border-red-900/50 dark:bg-red-500/10">
           <p className="text-sm font-medium text-red-600 dark:text-red-400">
@@ -327,7 +356,7 @@ const StopReport = () => {
         </p>
       </div>
 
-      <ReportFilter />
+      <ReportFilter reportSection onGenerate={handleGenerate} />
 
       <div className="mt-6 w-full min-w-0 overflow-hidden rounded-2xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-white/[0.03]">
         <div className="flex w-full min-w-0 items-center justify-between gap-4 border-b border-gray-200 px-4 py-4 dark:border-gray-800 md:px-5">

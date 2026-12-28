@@ -10,6 +10,28 @@ import { useStartStopReports } from "../../hooks/useReports";
 // STOP REPORT DATA TYPE
 // =======================================================
 
+interface ReportFilterValues {
+  assetId: number;
+  fromDate: string;
+  toDate: string;
+  reportType: "day" | "week" | "month";
+}
+
+interface StartStopApiItem {
+  Id?: number;
+  AssetId?: string;
+  StartDate?: string | Date;
+  StartTime?: string;
+  StartLocation?: string;
+  Event?: string;
+  EndDate?: string | Date;
+  EndTime?: string;
+  EndLocation?: string;
+  Duration?: string;
+  MaxSpeedLocation?: string;
+  DriverName?: string;
+}
+
 interface StopReportData {
   id?: number;
   assetId: string;
@@ -29,10 +51,11 @@ interface StopReportData {
 // COMPONENT
 // =======================================================
 
-const StartStopReport= () => {
-  const [assetId] = useState("");
-  const [startDate] = useState<Date | undefined>();
-  const [endDate] = useState<Date | undefined>();
+const StartStopReport = () => {
+  const [assetId, setAssetId] = useState("");
+  const [startDate, setStartDate] = useState<Date | undefined>();
+  const [endDate, setEndDate] = useState<Date | undefined>();
+
   // =====================================================
   // API DATA
   // =====================================================
@@ -43,13 +66,16 @@ const StartStopReport= () => {
     isError,
     error,
   } = useStartStopReports();
+
   // =====================================================
   // API RESPONSE MAPPING
   // =====================================================
 
-  const reportsData: StopReportData[] = (
-    response?.data ?? []
-  ).map((item: any) => ({
+  const rawRows: StartStopApiItem[] = Array.isArray(response?.data)
+    ? response.data
+    : [];
+
+  const reportsData: StopReportData[] = rawRows.map((item) => ({
     id: item.Id,
     assetId: item.AssetId ?? "",
 
@@ -84,11 +110,16 @@ const StartStopReport= () => {
   // GENERATE REPORT
   // =====================================================
 
-  const handleGenerate = () => {
+  const handleGenerate = (filters: ReportFilterValues) => {
+    setAssetId(String(filters.assetId));
+    setStartDate(filters.fromDate ? new Date(filters.fromDate) : undefined);
+    setEndDate(filters.toDate ? new Date(filters.toDate) : undefined);
+
     console.log({
       assetId,
       startDate,
       endDate,
+      filters,
     });
   };
 
@@ -131,9 +162,7 @@ const StartStopReport= () => {
         item.maxSpeedLocation,
         item.driverName,
       ]
-        .map((value) =>
-          `"${String(value ?? "").replace(/"/g, '""')}"`
-        )
+        .map((value) => `"${String(value ?? "").replace(/"/g, '""')}"`)
         .join(","),
     );
 
@@ -255,7 +284,7 @@ const StartStopReport= () => {
           </p>
         </div>
 
-        <ReportFilter />
+        <ReportFilter reportSection onGenerate={handleGenerate} />
 
         <div className="mt-6 rounded-2xl border border-gray-200 bg-white p-8 text-center dark:border-gray-800 dark:bg-white/[0.03]">
           <p className="text-sm text-gray-500 dark:text-gray-400">
@@ -285,7 +314,7 @@ const StartStopReport= () => {
           </p>
         </div>
 
-        <ReportFilter />
+        <ReportFilter reportSection onGenerate={handleGenerate} />
 
         <div className="mt-6 rounded-2xl border border-red-200 bg-red-50 p-6 text-center dark:border-red-900/50 dark:bg-red-500/10">
 
@@ -326,7 +355,7 @@ const StartStopReport= () => {
 
       {/* FILTER */}
 
-      <ReportFilter reportSection />
+      <ReportFilter reportSection onGenerate={handleGenerate} />
 
       {/* TABLE CARD */}
 

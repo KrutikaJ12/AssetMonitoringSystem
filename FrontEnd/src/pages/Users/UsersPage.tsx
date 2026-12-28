@@ -13,107 +13,99 @@ import Badge from "../../components/ui/badge/Badge";
 import UserModal from "./UserModal";
 import DeleteConfirmationModal from "../../components/common/DeleteConfirmationModal";
 import { useUsers } from "../../hooks/useUsers";
-// interface User {
-//   fullName: string;
-//   username: string;
-//   email: string;
-//   phoneNumber: string;
-//   password: string;
-//   confirmPassword: string;
-//   role: string;
-//   user: string;
-//   status: string;
-// }
 
-// interface Asset {
-//   assetId: string;
-//   assetName: string;
-//   category: string;
-//   user: string;
-//   status: string;
-//   operator: string;
-//   engineHours: number;
-//   idleHours: number;
-//   fuelLevel: number;
-// }
-// const asset = {
-//   assetId: "EX001",
-//   name: "Excavator",
-//   category: "Earth Moving",
-//   user: "Mumbai",
-//   operator: "John",
-//   customer: "ABC Construction",
-//   purchaseDate: "12 Jan 2023",
-//   model: "CAT 320D",
-//   serialNumber: "CAT320D-EX001",
-//   status: "Active",
-//   engineHours: 1250,
-//   idleHours: 180,
-//   fuelLevel: 75,
-//   lastUpdated: "18 Jun 2026 • 10:42 AM",
-//   lastService: "12 Jun 2026",
-//   nextService: "150 hrs remaining",
-//   maintenanceStatus: "Good",
-//   currentSite: "Mumbai User",
-//   lastSeen: "5 mins ago",
-// };
-// interface AssetTableProps {
-//   data: Asset[];
-// }
+interface UserRole {
+  roleName: string;
+}
+
+interface UserItem {
+  id?: string | number;
+  fullName?: string;
+  userName?: string;
+  emailId?: string;
+  mobileNo?: string;
+  isActive?: boolean;
+  roles?: UserRole[];
+  site?: string;
+}
+
+type ModalMode = "add" | "edit" | "view" | "delete" | "reset-password";
+
 const UsersPage = () => {
-  const {data} = useUsers();
+  const { data } = useUsers();
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
-  console.log("modelopen", isModalOpen);
-  const [mode, setMode] = useState<
-    "add" | "edit" | "view" | "delete" | "reset-password"
-  >("add");
+  const [mode, setMode] = useState<ModalMode>("add");
 
-  const [selectedUser, setSelectedUser] = useState("");
+  const [selectedUser, setSelectedUser] = useState<UserItem | null>(null);
   const [search, setSearch] = useState("");
+  const [selectedRole, setSelectedRole] = useState("");
   const [status, setStatus] = useState("");
-  const hasFilters = search || status;
-  const [selectedSiteFilter, setSelectedSiteFilter] = useState("");
-  const filteredData = data?.data.filter((data) => {
-    // const matchesSearch =
-    //   data.assetName.toLowerCase().includes(search.toLowerCase()) ||
-    //   data.category.toLowerCase().includes(search.toLowerCase());
-    const matchSite = selectedSiteFilter ? data.site === selectedSiteFilter : true;
-    // return matchesSearch && matchSite;
-    return matchSite;
+
+  const hasFilters = Boolean(search || selectedRole || status);
+  const userList: UserItem[] = Array.isArray(data?.data) ? data.data : [];
+
+  const filteredData = userList.filter((user) => {
+    const matchesSearch = search
+      ? user.fullName?.toLowerCase().includes(search.toLowerCase()) ||
+        user.userName?.toLowerCase().includes(search.toLowerCase()) ||
+        user.emailId?.toLowerCase().includes(search.toLowerCase())
+      : true;
+
+    const matchesRole = selectedRole
+      ? user.roles?.some(
+          (role) => role.roleName.toLowerCase() === selectedRole.toLowerCase()
+        )
+      : true;
+
+    const matchesStatus = status
+      ? status === "Active"
+        ? Boolean(user.isActive)
+        : !user.isActive
+      : true;
+
+    return matchesSearch && matchesRole && matchesStatus;
   });
-  console.log(filteredData, "filter");
+
   const clearFilters = () => {
     setSearch("");
-
+    setSelectedRole("");
+    setStatus("");
   };
+
   const { hasPermission } = useAuth();
-  const handleDelete = (user) => {
+
+  const handleDelete = (user: UserItem) => {
     setSelectedUser(user);
     setIsDeleteModalOpen(true);
   };
+
   const onDelete = () => {
-    console.log(selectedUser);
-    setIsDeleteModalOpen(false)
+    console.log("Deleted user:", selectedUser);
+    setIsDeleteModalOpen(false);
+    setSelectedUser(null);
   };
+
   return (
     <>
-      <div className=" h-10 flex justify-between mb-4  ">
-        <div>Users</div>
+      <div className="h-10 flex justify-between mb-4">
+        <div className="text-xl font-semibold text-gray-800 dark:text-white">
+          Users
+        </div>
         <Button
           onClick={() => {
-            setIsModalOpen(!isModalOpen);
+            setSelectedUser(null);
+            setIsModalOpen(true);
             setMode("add");
           }}
         >
-          {" "}
           + Add User
         </Button>
       </div>
+
       <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white px-4 pb-3 pt-4 dark:border-gray-800 dark:bg-white/[0.03] sm:px-6">
-        {/* Search + City/Branch Filters */}
+        {/* Search + Role/Status Filters */}
         <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:flex-wrap">
-          {/* Search */}
           <div className="relative flex-1 min-w-[200px]">
             <Search
               className="absolute left-3 top-2.5 text-gray-400"
@@ -127,42 +119,28 @@ const UsersPage = () => {
               className="w-full pl-10 pr-4 py-2 rounded-lg border border-gray-300 bg-gray-50 text-sm focus:border-brand-500 focus:outline-none dark:border-gray-700 dark:bg-gray-800 dark:text-white"
             />
           </div>
+
           <select
-            value={selectedUser}
-            onChange={(e) => {
-              setSelectedUser(e.target.value);
-            }}
+            value={selectedRole}
+            onChange={(e) => setSelectedRole(e.target.value)}
             className="rounded-lg border border-gray-300 bg-gray-50 px-3 py-2 text-sm text-gray-700 focus:border-brand-500 focus:outline-none dark:border-gray-700 dark:bg-gray-800 dark:text-white min-w-[150px]"
           >
-            <option value="">Role</option>
-            <option>Admin</option>
-            <option>Operator</option>
-            <option>Manager</option>
+            <option value="">All Roles</option>
+            <option value="Admin">Admin</option>
+            <option value="Operator">Operator</option>
+            <option value="Manager">Manager</option>
           </select>
 
-          {/* Clear filters */}
-          {hasFilters && (
-            <button
-              onClick={clearFilters}
-              className="text-sm font-medium text-brand-600 hover:text-brand-700 dark:text-brand-400 whitespace-nowrap"
-            >
-              Clear filters
-            </button>
-          )}
-          {/* Sites Filter */}
           <select
-            value={selectedUser}
-            onChange={(e) => {
-              setSelectedUser(e.target.value);
-            }}
+            value={status}
+            onChange={(e) => setStatus(e.target.value)}
             className="rounded-lg border border-gray-300 bg-gray-50 px-3 py-2 text-sm text-gray-700 focus:border-brand-500 focus:outline-none dark:border-gray-700 dark:bg-gray-800 dark:text-white min-w-[150px]"
           >
-            <option value="">Status</option>
-            <option>Active</option>
-            <option>Inactive</option>
+            <option value="">All Status</option>
+            <option value="Active">Active</option>
+            <option value="Inactive">Inactive</option>
           </select>
 
-          {/* Clear filters */}
           {hasFilters && (
             <button
               onClick={clearFilters}
@@ -173,10 +151,8 @@ const UsersPage = () => {
           )}
         </div>
 
-        <div className="flex flex-col gap-2 mb-4 sm:flex-row sm:items-center sm:justify-between"></div>
         <div className="max-w-full overflow-x-auto">
           <Table>
-            {/* Table Header */}
             <TableHeader className="border-gray-100 dark:border-gray-800 border-y">
               <TableRow>
                 <TableCell
@@ -185,7 +161,6 @@ const UsersPage = () => {
                 >
                   Name
                 </TableCell>
-
                 <TableCell
                   isHeader
                   className="py-3 font-medium text-gray-500 text-start text-theme-xs dark:text-gray-400"
@@ -202,19 +177,19 @@ const UsersPage = () => {
                   isHeader
                   className="py-3 font-medium text-gray-500 text-start text-theme-xs dark:text-gray-400"
                 >
-                 Mobile No
+                  Mobile No
                 </TableCell>
                 <TableCell
                   isHeader
                   className="py-3 font-medium text-gray-500 text-start text-theme-xs dark:text-gray-400"
                 >
-                 Status
+                  Status
                 </TableCell>
                 <TableCell
                   isHeader
                   className="py-3 font-medium text-gray-500 text-start text-theme-xs dark:text-gray-400"
                 >
-                   Role
+                  Role
                 </TableCell>
 
                 {hasPermission("ASSET_VIEW") && (
@@ -225,50 +200,17 @@ const UsersPage = () => {
                     Actions
                   </TableCell>
                 )}
-
-                {/* <TableCell
-                  isHeader
-                  className="py-3 font-medium text-gray-500 text-start text-theme-xs dark:text-gray-400"
-                >
-                  Fuel Consumption
-                </TableCell>
-                <TableCell
-                  isHeader
-                  className="py-3 font-medium text-gray-500 text-start text-theme-xs dark:text-gray-400"
-                >
-                  Utilization
-                </TableCell>
-                <TableCell
-                  isHeader
-                  className="py-3 font-medium text-gray-500 text-start text-theme-xs dark:text-gray-400"
-                >
-                  View
-                </TableCell> */}
               </TableRow>
             </TableHeader>
 
-            {/* Table Body */}
-
             <TableBody className="divide-y divide-gray-100 dark:divide-gray-800">
-              {filteredData?.map((user) => (
-                <TableRow className="">
+              {filteredData.map((user, index) => (
+                <TableRow key={user.id ?? user.userName ?? index}>
                   <TableCell className="py-3">
                     <div className="flex items-center gap-3">
-                      {/* <div className="h-[50px] w-[50px] overflow-hidden rounded-md">
-                      <img
-                        src={user.image}
-                        className="h-[50px] w-[50px]"
-                        alt={user.name}
-                      />
-                    </div> */}
-                      <div>
-                        <p className="font-medium text-gray-800 text-theme-sm dark:text-white/90">
-                          {user.fullName}
-                        </p>
-                        {/* <span className="text-gray-500 text-theme-xs dark:text-gray-400">
-                        {user.totalAssets}
-                      </span> */}
-                      </div>
+                      <p className="font-medium text-gray-800 text-theme-sm dark:text-white/90">
+                        {user.fullName}
+                      </p>
                     </div>
                   </TableCell>
                   <TableCell className="py-3 text-gray-500 text-theme-sm dark:text-gray-400">
@@ -283,13 +225,7 @@ const UsersPage = () => {
                   <TableCell className="py-3 text-gray-500 text-theme-sm dark:text-gray-400">
                     <Badge
                       size="sm"
-                      color={
-                        user.isActive 
-                          ? "success"
-                          : user.isActive === "Maintenance"
-                            ? "warning"
-                            : "error"
-                      }
+                      color={user.isActive ? "success" : "error"}
                     >
                       {user.isActive ? "Active" : "Inactive"}
                     </Badge>
@@ -299,7 +235,7 @@ const UsersPage = () => {
                   </TableCell>
 
                   {hasPermission("ASSET_VIEW") && (
-                    <TableCell className="flex gap-3  py-3 text-gray-500 text-theme-sm dark:text-gray-400">
+                    <TableCell className="flex gap-3 py-3 text-gray-500 text-theme-sm dark:text-gray-400">
                       <button
                         onClick={() => {
                           setSelectedUser(user);
@@ -318,7 +254,7 @@ const UsersPage = () => {
                       >
                         <SquarePen />
                       </button>
-                      <button onClick={() => handleDelete(selectedUser)}>
+                      <button onClick={() => handleDelete(user)}>
                         <Trash2 />
                       </button>
                     </TableCell>
@@ -327,20 +263,6 @@ const UsersPage = () => {
               ))}
             </TableBody>
           </Table>
-          {/* {isDrawerOpen && (
-            <Drawer
-              isOpen={isDrawerOpen}
-              onClose={() => setIsDrawerOpen(false)}
-              title="Asset Details"
-            >
-              {isSelectedAsset && <AssetDetails asset={asset}/>}
-            </Drawer>
-          )} */}
-          {/* {isDrawerOpen && (
-            <Modal isOpen={isDrawerOpen} onClose={() => setIsDrawerOpen(false)}>
-              <UserModel/>
-            </Modal>
-          )} */}
 
           <UserModal
             isOpen={isModalOpen}
@@ -353,8 +275,8 @@ const UsersPage = () => {
             onClose={() => setIsDeleteModalOpen(false)}
             title="Delete User"
             message="Are you sure you want to delete this user?"
-            itemName={selectedUser?.fullName}
-            onDelete={()=>onDelete()}
+            itemName={selectedUser?.fullName || ""}
+            onDelete={onDelete}
           />
         </div>
       </div>

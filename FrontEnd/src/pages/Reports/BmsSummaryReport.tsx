@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import { useBmsSummaryReport } from "../../hooks/useBmsSummaryReport";
@@ -73,6 +73,7 @@ type FilterState = {
   assetId: string;
   search: string;
 };
+
 type ParameterOption =
   | "Asset ID"
   | "Opening SOC"
@@ -111,6 +112,15 @@ const PARAMETER_OPTIONS: ParameterOption[] = [
   "Fault Count",
   "Battery Condition",
 ];
+
+const INITIAL_PARAMS: ParameterOption[] = [
+  "Closing SOC",
+  "Average SOH",
+  "Energy Consumed (kWh)",
+  "Energy Charged (kWh)",
+  "Fault Count",
+];
+
 const getLocalDate = (date: Date) => {
   const year = date.getFullYear();
   const month = String(date.getMonth() + 1).padStart(2, "0");
@@ -135,13 +145,6 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-/**
- * Accepts the supported API envelope variants:
- * - { items, kpis, totalRows }
- * - { success, data: { items, kpis, totalRows } }
- * - a direct array of daily-summary rows
- * The hook itself must still return a defined value (see the hook note below).
- */
 function normalizeDailySummaryResponse(
   rawValue: unknown,
 ): DailySummaryResponse {
@@ -250,6 +253,86 @@ function conditionLabel(condition?: string | null) {
   return labels[condition.toUpperCase()] || condition.replace(/_/g, " ");
 }
 
+function getParameterValue(row: DailySummaryRow, param: ParameterOption): string {
+  switch (param) {
+    case "Asset ID":
+      return String(row.assetCode || row.assetName || row.assetID || "—");
+    case "Opening SOC":
+      return formatUnit(row.openingSOCPercent, "%");
+    case "Closing SOC":
+      return formatUnit(row.closingSOCPercent, "%");
+    case "Minimum SOC":
+      return formatUnit(row.minimumSOCPercent, "%");
+    case "Maximum SOC":
+      return formatUnit(row.maximumSOCPercent, "%");
+    case "Average SOC":
+      return formatUnit(row.averageSOCPercent, "%");
+    case "Average SOH":
+      return formatUnit(row.averageSOHPercent, "%");
+    case "Energy Consumed (kWh)":
+      return formatUnit(row.energyConsumedKWh, "kWh", 2);
+    case "Energy Charged (kWh)":
+      return formatUnit(row.energyChargedKWh, "kWh", 2);
+    case "Charging Minutes":
+      return row.chargingMinutes == null
+        ? "—"
+        : `${formatNumber(row.chargingMinutes, 0)} min`;
+    case "Charging Sessions":
+      return row.chargingSessions == null ? "—" : String(row.chargingSessions);
+    case "Minimum Temperature (°C)":
+      return formatUnit(row.minimumBatteryTemperatureC, "°C");
+    case "Maximum Temperature (°C)":
+      return formatUnit(row.maximumBatteryTemperatureC, "°C");
+    case "Average Temperature (°C)":
+      return formatUnit(row.averageBatteryTemperatureC, "°C");
+    case "Maximum Cell Delta (V)":
+      return formatUnit(row.maximumCellDeltaV, "V", 3);
+    case "Fault Count":
+      return row.faultCount == null ? "—" : String(row.faultCount);
+    case "Battery Condition":
+      return conditionLabel(row.batteryCondition);
+  }
+}
+
+function getParameterSortField(param: ParameterOption): string | null {
+  switch (param) {
+    case "Asset ID":
+      return "AssetCode";
+    case "Opening SOC":
+      return "OpeningSOCPercent";
+    case "Closing SOC":
+      return "ClosingSOCPercent";
+    case "Minimum SOC":
+      return "MinimumSOCPercent";
+    case "Maximum SOC":
+      return "MaximumSOCPercent";
+    case "Average SOC":
+      return "AverageSOCPercent";
+    case "Average SOH":
+      return "AverageSOHPercent";
+    case "Energy Consumed (kWh)":
+      return "EnergyConsumedKWh";
+    case "Energy Charged (kWh)":
+      return "EnergyChargedKWh";
+    case "Charging Minutes":
+      return "ChargingMinutes";
+    case "Charging Sessions":
+      return "ChargingSessions";
+    case "Minimum Temperature (°C)":
+      return "MinimumBatteryTemperatureC";
+    case "Maximum Temperature (°C)":
+      return "MaximumBatteryTemperatureC";
+    case "Average Temperature (°C)":
+      return "AverageBatteryTemperatureC";
+    case "Maximum Cell Delta (V)":
+      return "MaximumCellDeltaV";
+    case "Fault Count":
+      return "FaultCount";
+    case "Battery Condition":
+      return "BatteryCondition";
+  }
+}
+
 function KpiCard({
   label,
   value,
@@ -326,15 +409,27 @@ export default function BmsSummaryReport() {
   const [sortDirection, setSortDirection] = useState<"ASC" | "DESC">("DESC");
   const [tableSearch, setTableSearch] = useState("");
 
+  const [selectedParameters, setSelectedParameters] =
+    useState<ParameterOption[]>(INITIAL_PARAMS);
+  const [activeParameters, setActiveParameters] =
+    useState<ParameterOption[]>(INITIAL_PARAMS);
+  const [paramDropdownOpen, setParamDropdownOpen] = useState(false);
+
+  const fromDateRef = useRef<HTMLInputElement | null>(null);
+  const toDateRef = useRef<HTMLInputElement | null>(null);
+  const dropdownRef = useRef<HTMLDivElement | null>(null);
+
   const {
     data: assetsResponse,
     isLoading: assetsLoading,
     error: assetsError,
   } = useGetAssets();
+
   const assetOptions = useMemo(
     () => normalizeAssetList(assetsResponse),
     [assetsResponse],
   );
+
   const vehicleOptions = useMemo(
     () =>
       assetOptions.map((asset) => ({
@@ -348,10 +443,14 @@ export default function BmsSummaryReport() {
     [assetOptions],
   );
 
+  const isAllParamsSelected =
+    selectedParameters.length === PARAMETER_OPTIONS.length;
+  const hasGenerated = appliedFilters !== null;
+
   const reportParams = useMemo(
     () => ({
-      fromDate: appliedFilters?.fromDate || filters.fromDate,
-      toDate: appliedFilters?.toDate || filters.toDate,
+      fromDate: appliedFilters?.fromDate,
+      toDate: appliedFilters?.toDate,
       assetId:
         appliedFilters?.assetId && appliedFilters.assetId !== "ALL"
           ? appliedFilters.assetId
@@ -362,50 +461,28 @@ export default function BmsSummaryReport() {
       sortBy,
       sortDirection,
     }),
-    [
-      appliedFilters,
-      filters.fromDate,
-      filters.toDate,
-      pageNumber,
-      pageSize,
-      sortBy,
-      sortDirection,
-    ],
+    [appliedFilters, pageNumber, pageSize, sortBy, sortDirection],
   );
-  const initialParams: ParameterOption[] = [
-    "Closing SOC",
-    "Average SOH",
-    "Energy Consumed (kWh)",
-    "Energy Charged (kWh)",
-    "Fault Count",
-  ];
 
-  const [selectedParameters, setSelectedParameters] =
-    useState<ParameterOption[]>(initialParams);
-  const [activeParameters, setActiveParameters] =
-    useState<ParameterOption[]>(initialParams);
-  const isAllParamsSelected =
-    selectedParameters.length === PARAMETER_OPTIONS.length;
-  const hasGenerated = appliedFilters !== null;
   const {
     data,
     isFetching: loading,
     error,
-  } = useBmsSummaryReport(
-    {
-      fromDate: appliedFilters?.fromDate,
-      toDate: appliedFilters?.toDate,
-      assetId:
-        appliedFilters?.assetId && appliedFilters.assetId !== "ALL"
-          ? appliedFilters.assetId
-          : undefined,
-      pageNumber: 1,
-      pageSize: 200,
-      sortBy: "ReportDate",
-      sortDirection: "DESC",
-    },
-    hasGenerated,
-  );
+  } = useBmsSummaryReport(reportParams, hasGenerated);
+
+  useEffect(() => {
+    if (!paramDropdownOpen) return;
+    const handleOutsideClick = (event: MouseEvent) => {
+      if (
+        dropdownRef.current &&
+        !dropdownRef.current.contains(event.target as Node)
+      ) {
+        setParamDropdownOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handleOutsideClick);
+    return () => document.removeEventListener("mousedown", handleOutsideClick);
+  }, [paramDropdownOpen]);
 
   const normalizedResponse = useMemo(
     () => normalizeDailySummaryResponse(data as unknown),
@@ -416,11 +493,7 @@ export default function BmsSummaryReport() {
   const kpis = normalizedResponse.kpis;
   const totalRows = normalizedResponse.totalRows;
   const totalPages = Math.max(1, Math.ceil(totalRows / pageSize));
-  const fromDateRef = useRef<HTMLInputElement | null>(null);
-  const toDateRef = useRef<HTMLInputElement | null>(null);
-  const dropdownRef = useRef<HTMLDivElement | null>(null);
-  const [paramDropdownOpen, setParamDropdownOpen] = useState(false);
-  console.log(paramDropdownOpen,"param")
+
   const toggleParameter = (param: ParameterOption) => {
     setSelectedParameters((prev) =>
       prev.includes(param)
@@ -428,9 +501,11 @@ export default function BmsSummaryReport() {
         : [...prev, param],
     );
   };
+
   const toggleAllParameters = () => {
     setSelectedParameters(isAllParamsSelected ? [] : [...PARAMETER_OPTIONS]);
   };
+
   const openDatePicker = (inputEl: HTMLInputElement | null) => {
     if (!inputEl) return;
     inputEl.focus();
@@ -438,6 +513,7 @@ export default function BmsSummaryReport() {
       inputEl.showPicker();
     }
   };
+
   const applyFilters = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!filters.fromDate || !filters.toDate) return;
@@ -445,8 +521,13 @@ export default function BmsSummaryReport() {
       window.alert("Start date cannot be later than end date.");
       return;
     }
+    const nextParams =
+      selectedParameters.length > 0 ? selectedParameters : INITIAL_PARAMS;
+    setSelectedParameters(nextParams);
+    setActiveParameters(nextParams);
     setPageNumber(1);
     setAppliedFilters({ ...filters, search: filters.search.trim() });
+    setParamDropdownOpen(false);
   };
 
   const handleSort = (field: string) => {
@@ -480,45 +561,22 @@ export default function BmsSummaryReport() {
     );
   }, [rows, tableSearch]);
 
+  const exportHeaders = useMemo(
+    () => ["S. No.", "Report Date", "Vehicle", "Battery", ...activeParameters],
+    [activeParameters],
+  );
+
   const exportRows = useMemo(
     () =>
-      visibleRows.map((row) => [
+      visibleRows.map((row, idx) => [
+        (pageNumber - 1) * pageSize + idx + 1,
         formatDate(row.reportDate),
         row.assetCode || row.assetName || row.assetID || "—",
         row.batterySerialNo || row.batteryID || "—",
-        formatUnit(row.openingSOCPercent, "%"),
-        formatUnit(row.closingSOCPercent, "%"),
-        formatUnit(row.averageSOHPercent, "%"),
-        formatUnit(row.energyConsumedKWh, "kWh", 2),
-        formatUnit(row.energyChargedKWh, "kWh", 2),
-        row.chargingMinutes == null
-          ? "—"
-          : `${formatNumber(row.chargingMinutes, 0)} min`,
-        row.chargingSessions ?? "—",
-        formatUnit(row.maximumBatteryTemperatureC, "°C"),
-        formatUnit(row.maximumCellDeltaV, "V", 3),
-        row.faultCount ?? "—",
-        conditionLabel(row.batteryCondition),
+        ...activeParameters.map((param) => getParameterValue(row, param)),
       ]),
-    [visibleRows],
+    [visibleRows, pageNumber, pageSize, activeParameters],
   );
-
-  const exportHeaders = [
-    "Report Date",
-    "Asset",
-    "Battery Serial No.",
-    "Opening SOC",
-    "Closing SOC",
-    "Average SOH",
-    "Energy Consumed",
-    "Energy Charged",
-    "Charging Time",
-    "Charging Sessions",
-    "Max Temperature",
-    "Maximum Cell Delta",
-    "Fault Count",
-    "Battery Condition",
-  ];
 
   const handleExportCsv = () => {
     if (visibleRows.length === 0) return;
@@ -582,11 +640,11 @@ export default function BmsSummaryReport() {
       },
       alternateRowStyles: { fillColor: [247, 248, 250] },
       margin: { left: 7, right: 7, bottom: 14 },
-      didDrawPage: (data) => {
+      didDrawPage: (pageData) => {
         doc.setFontSize(8);
         doc.setTextColor(100);
         doc.text("BMS Daily Summary Report", 8, pageHeight - 6);
-        doc.text(`Page ${data.pageNumber}`, pageWidth - 8, pageHeight - 6, {
+        doc.text(`Page ${pageData.pageNumber}`, pageWidth - 8, pageHeight - 6, {
           align: "right",
         });
       },
@@ -606,17 +664,15 @@ export default function BmsSummaryReport() {
 
   return (
     <section className="flex min-h-full w-full min-w-0 flex-1 flex-col gap-4 bg-[#f5f6f8] p-3 font-sans text-[#182230] dark:bg-gray-950 dark:text-slate-100 sm:p-4 lg:p-6">
-      {/* Page heading */}
       <header className="shrink-0">
         <h1 className="text-lg font-bold tracking-tight text-[#182230] dark:text-white sm:text-xl">
           BMS Daily Summary Report
         </h1>
       </header>
 
-      {/* Compact filter bar – follows the BMS Cell Report layout */}
       <form
         onSubmit={applyFilters}
-        className="grid w-full min-w-0 grid-cols-1 items-end gap-3 rounded-2xl border border-[#e6e9ee] bg-white p-3 shadow-[0_2px_10px_rgba(16,24,40,0.04)] dark:border-gray-800 dark:bg-gray-900 sm:grid-cols-2 xl:grid-cols-[minmax(190px,1.25fr)_minmax(155px,1fr)_minmax(155px,1fr)_auto]"
+        className="grid w-full min-w-0 grid-cols-1 items-end gap-3 rounded-2xl border border-[#e6e9ee] bg-white p-3 shadow-[0_2px_10px_rgba(16,24,40,0.04)] dark:border-gray-800 dark:bg-gray-900 sm:grid-cols-2 xl:grid-cols-[minmax(190px,1.25fr)_minmax(155px,1fr)_minmax(155px,1fr)_minmax(190px,1.2fr)_auto]"
       >
         <label className="grid min-w-0 gap-1.5 text-xs font-bold text-[#344054] dark:text-slate-300">
           <span>Select Vehicle</span>
@@ -649,7 +705,6 @@ export default function BmsSummaryReport() {
           <label className="mb-1 block truncate text-xs font-semibold text-slate-800 dark:text-slate-200">
             Start Date<span className="text-red-500">*</span>
           </label>
-
           <div className="flex h-10 w-full min-w-0 items-center justify-between gap-1.5 rounded-lg border border-[#d0d5dd] bg-white px-2.5 focus-within:border-[#ff6b6b] dark:border-gray-700 dark:bg-gray-800">
             <input
               ref={fromDateRef}
@@ -665,14 +720,13 @@ export default function BmsSummaryReport() {
               className="w-full min-w-0 bg-transparent text-sm text-[#182230] outline-none dark:text-white"
               required
             />
-
             <button
               type="button"
               onClick={() => openDatePicker(fromDateRef.current)}
               aria-label="Open Start Date Calendar"
               className="shrink-0 p-1 text-slate-500 hover:text-[#ff6b6b] dark:text-slate-400"
             >
-              <CalendarIcon />
+              <CalendarIcon className="h-4 w-4" />
             </button>
           </div>
         </div>
@@ -681,7 +735,6 @@ export default function BmsSummaryReport() {
           <label className="mb-1 block truncate text-xs font-semibold text-slate-800 dark:text-slate-200">
             To Date<span className="text-red-500">*</span>
           </label>
-
           <div className="flex h-10 w-full min-w-0 items-center justify-between gap-1.5 rounded-lg border border-[#d0d5dd] bg-white px-2.5 focus-within:border-[#ff6b6b] dark:border-gray-700 dark:bg-gray-800">
             <input
               ref={toDateRef}
@@ -697,32 +750,28 @@ export default function BmsSummaryReport() {
               className="w-full min-w-0 bg-transparent text-sm text-[#182230] outline-none dark:text-white"
               required
             />
-
             <button
               type="button"
               onClick={() => openDatePicker(toDateRef.current)}
               aria-label="Open To Date Calendar"
               className="shrink-0 p-1 text-slate-500 hover:text-[#ff6b6b] dark:text-slate-400"
             >
-              <CalendarIcon />
+              <CalendarIcon className="h-4 w-4" />
             </button>
           </div>
         </div>
 
         <div
           ref={dropdownRef}
-          className="relative w-full sm:w-44 md:w-52 min-w-0 max-w-full"
+          className="relative w-full min-w-0 max-w-full"
         >
-          <label className="block truncate text-xs font-semibold text-slate-800 dark:text-slate-200 mb-1">
+          <label className="mb-1 block truncate text-xs font-semibold text-slate-800 dark:text-slate-200">
             Select Parameter<span className="text-red-500">*</span>
           </label>
           <button
             type="button"
-            onClick={() => {
-             
-              setParamDropdownOpen((prev) => !prev);
-            }}
-            className="flex h-9 w-full min-w-0 items-center justify-between rounded-lg border border-slate-300 bg-white px-2.5 text-left text-xs sm:text-sm text-slate-800 outline-none focus:border-rose-400 dark:border-gray-700 dark:bg-gray-800 dark:text-white"
+            onClick={() => setParamDropdownOpen((prev) => !prev)}
+            className="flex h-10 w-full min-w-0 items-center justify-between rounded-lg border border-[#d0d5dd] bg-white px-2.5 text-left text-xs text-slate-800 outline-none focus:border-[#ff6b6b] dark:border-gray-700 dark:bg-gray-800 dark:text-white sm:text-sm"
           >
             <span className="truncate pr-1.5">
               {selectedParameters.length > 0
@@ -764,6 +813,7 @@ export default function BmsSummaryReport() {
             </div>
           )}
         </div>
+
         <button
           type="submit"
           disabled={loading}
@@ -785,41 +835,40 @@ export default function BmsSummaryReport() {
         </button>
       </form>
 
-      {/* KPI cards – one horizontal row on desktop, responsive on smaller screens */}
-      {/* <div className="grid min-w-0 grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-7">
-        <KpiCard
-          label="Assets"
-          value={kpis.assets ?? 0}
-          hint={`${kpis.assetDays ?? 0} asset-days`}
-        />
-        <KpiCard label="Avg closing SOC" value={kpiAverageSoc} suffix="%" />
-        <KpiCard label="Avg SOH" value={kpiAverageSoh} suffix="%" />
-        <KpiCard
-          label="Energy consumed"
-          value={formatNumber(kpis.totalEnergyConsumedKWh, 2)}
-          suffix="kWh"
-        />
-        <KpiCard
-          label="Energy charged"
-          value={formatNumber(kpis.totalEnergyChargedKWh, 2)}
-          suffix="kWh"
-        />
-        <KpiCard
-          label="Charging time"
-          value={formatNumber(kpis.totalChargingHours, 1)}
-          suffix="h"
-          hint={`${kpis.totalChargingSessions ?? 0} sessions`}
-        />
-        <KpiCard
-          label="BMS faults"
-          value={kpis.totalFaults ?? 0}
-          hint={`${kpis.attentionRequiredRows ?? 0} rows need attention`}
-        />
-      </div> */}
+      {hasGenerated && (
+        <div className="grid min-w-0 grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-7">
+          <KpiCard
+            label="Assets"
+            value={kpis.assets ?? 0}
+            hint={`${kpis.assetDays ?? 0} asset-days`}
+          />
+          <KpiCard label="Avg closing SOC" value={kpiAverageSoc} suffix="%" />
+          <KpiCard label="Avg SOH" value={kpiAverageSoh} suffix="%" />
+          <KpiCard
+            label="Energy consumed"
+            value={formatNumber(kpis.totalEnergyConsumedKWh, 2)}
+            suffix="kWh"
+          />
+          <KpiCard
+            label="Energy charged"
+            value={formatNumber(kpis.totalEnergyChargedKWh, 2)}
+            suffix="kWh"
+          />
+          <KpiCard
+            label="Charging time"
+            value={formatNumber(kpis.totalChargingHours, 1)}
+            suffix="h"
+            hint={`${kpis.totalChargingSessions ?? 0} sessions`}
+          />
+          <KpiCard
+            label="BMS faults"
+            value={kpis.totalFaults ?? 0}
+            hint={`${kpis.attentionRequiredRows ?? 0} rows need attention`}
+          />
+        </div>
+      )}
 
-      {/* Report card */}
       <div className="flex min-h-[360px] w-full min-w-0 flex-1 flex-col overflow-hidden rounded-2xl border border-[#e6e9ee] bg-white shadow-[0_2px_10px_rgba(16,24,40,0.04)] dark:border-gray-800 dark:bg-gray-900">
-        {/* Toolbar */}
         <div className="flex shrink-0 flex-col gap-3 border-b border-[#e6e9ee] p-3 dark:border-gray-800 sm:flex-row sm:items-center sm:justify-between sm:p-4">
           <div className="flex flex-wrap items-center gap-2">
             <button
@@ -828,20 +877,6 @@ export default function BmsSummaryReport() {
               disabled={visibleRows.length === 0}
               className="inline-flex h-9 items-center gap-2 rounded-lg bg-[#ff6b6b] px-3.5 text-xs font-bold text-white shadow-sm transition hover:bg-[#f25c5c] disabled:cursor-not-allowed disabled:opacity-40"
             >
-              <svg
-                className="h-4 w-4"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
-              >
-                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
-                <polyline points="14 2 14 8 20 8" />
-                <path d="M12 11v6m-2.5-2.5L12 17l2.5-2.5" />
-              </svg>
               Export PDF
             </button>
             <button
@@ -850,20 +885,6 @@ export default function BmsSummaryReport() {
               disabled={visibleRows.length === 0}
               className="inline-flex h-9 items-center gap-2 rounded-lg bg-[#ff6b6b] px-3.5 text-xs font-bold text-white shadow-sm transition hover:bg-[#f25c5c] disabled:cursor-not-allowed disabled:opacity-40"
             >
-              <svg
-                className="h-4 w-4"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
-              >
-                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
-                <polyline points="14 2 14 8 20 8" />
-                <path d="M8 13h8M8 17h8" />
-              </svg>
               Export CSV
             </button>
             <span className="ml-1 text-xs text-[#667085] dark:text-slate-400">
@@ -875,25 +896,12 @@ export default function BmsSummaryReport() {
           </div>
 
           <div className="relative w-full sm:w-64 sm:shrink-0">
-            <svg
-              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#98a2b3]"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
-            >
-              <circle cx="11" cy="11" r="8" />
-              <path d="m21 21-4.35-4.35" />
-            </svg>
             <input
               type="search"
               value={tableSearch}
               onChange={(event) => setTableSearch(event.target.value)}
               placeholder="Search Report"
-              className="h-9 w-full rounded-lg border border-[#d0d5dd] bg-white pl-9 pr-3 text-sm text-[#182230] outline-none transition placeholder:text-[#98a2b3] focus:border-[#ff6b6b] focus:ring-2 focus:ring-rose-100 dark:border-gray-700 dark:bg-gray-800 dark:text-white dark:focus:ring-rose-950"
+              className="h-9 w-full rounded-lg border border-[#d0d5dd] bg-white px-3 text-sm text-[#182230] outline-none transition placeholder:text-[#98a2b3] focus:border-[#ff6b6b] focus:ring-2 focus:ring-rose-100 dark:border-gray-700 dark:bg-gray-800 dark:text-white dark:focus:ring-rose-950"
             />
           </div>
         </div>
@@ -906,143 +914,121 @@ export default function BmsSummaryReport() {
           </div>
         )}
 
-        {/* Wide scrollable report table */}
         <div className="min-h-[220px] flex-1 overflow-auto">
-          <table className="w-full min-w-[1500px] border-collapse text-left text-[13px]">
+          <table className="w-full min-w-[1100px] border-collapse text-left text-[13px]">
             <thead className="sticky top-0 z-10 bg-[#f0f3f8] text-xs font-bold text-[#344054] dark:bg-gray-800 dark:text-slate-200">
               <tr>
-                {[
-                  "S. No.",
-                  "Report Date",
-                  "Vehicle",
-                  "Battery",
-                  "Opening SOC",
-                  "Closing SOC",
-                  "Average SOH",
-                  "Energy Consumed (kWh)",
-                  "Energy Charged (kWh)",
-                  "Charging",
-                  "Max Temperature",
-                  "Cell Δ (V)",
-                  "Fault Count",
-                  "Condition",
-                ].map((heading) => (
-                  <th
-                    key={heading}
-                    className="whitespace-nowrap border-b border-[#e6e9ee] px-3 py-3 text-left dark:border-gray-700"
-                  >
-                    {heading}
-                  </th>
-                ))}
+                <th className="whitespace-nowrap border-b border-[#e6e9ee] px-3 py-3 text-left dark:border-gray-700">
+                  S. No.
+                </th>
+                <th className="whitespace-nowrap border-b border-[#e6e9ee] px-3 py-3 text-left dark:border-gray-700">
+                  <SortButton
+                    field="ReportDate"
+                    label="Report Date"
+                    sortBy={sortBy}
+                    sortDirection={sortDirection}
+                    onSort={handleSort}
+                  />
+                </th>
+                <th className="whitespace-nowrap border-b border-[#e6e9ee] px-3 py-3 text-left dark:border-gray-700">
+                  Vehicle
+                </th>
+                <th className="whitespace-nowrap border-b border-[#e6e9ee] px-3 py-3 text-left dark:border-gray-700">
+                  Battery
+                </th>
+                {activeParameters.map((param) => {
+                  const sortField = getParameterSortField(param);
+                  return (
+                    <th
+                      key={param}
+                      className="whitespace-nowrap border-b border-[#e6e9ee] px-3 py-3 text-left dark:border-gray-700"
+                    >
+                      {sortField ? (
+                        <SortButton
+                          field={sortField}
+                          label={param}
+                          sortBy={sortBy}
+                          sortDirection={sortDirection}
+                          onSort={handleSort}
+                        />
+                      ) : (
+                        param
+                      )}
+                    </th>
+                  );
+                })}
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#eef1f4] dark:divide-gray-800">
-              {loading && hasGenerated ? (
-                Array.from({ length: 6 }).map((_, index) => (
-                  <tr key={index}>
-                    <td colSpan={14} className="px-4 py-3">
-                      <div className="h-7 animate-pulse rounded-md bg-slate-100 dark:bg-gray-800" />
-                    </td>
-                  </tr>
-                ))
-              ) : !hasGenerated ? (
+            <tbody className="divide-y divide-[#eef1f5] dark:divide-gray-800">
+              {!hasGenerated ? (
                 <tr>
                   <td
-                    colSpan={14}
-                    className="px-4 py-14 text-center text-sm text-[#667085] dark:text-slate-400"
+                    colSpan={4 + activeParameters.length}
+                    className="px-4 py-12 text-center text-sm text-[#667085] dark:text-slate-400"
                   >
-                    Select a vehicle and date range, then click Generate to view
-                    daily battery data.
+                    Select filters and click Generate to load the BMS daily summary.
+                  </td>
+                </tr>
+              ) : loading && visibleRows.length === 0 ? (
+                <tr>
+                  <td
+                    colSpan={4 + activeParameters.length}
+                    className="px-4 py-12 text-center text-sm text-[#667085] dark:text-slate-400"
+                  >
+                    Loading daily battery summary...
                   </td>
                 </tr>
               ) : visibleRows.length === 0 ? (
                 <tr>
                   <td
-                    colSpan={14}
-                    className="px-4 py-14 text-center text-sm text-[#667085] dark:text-slate-400"
+                    colSpan={4 + activeParameters.length}
+                    className="px-4 py-12 text-center text-sm text-[#667085] dark:text-slate-400"
                   >
-                    {tableSearch
-                      ? "No matching records found."
-                      : "No EV battery data found for the selected filters."}
+                    No daily summary records found for the selected filters.
                   </td>
                 </tr>
               ) : (
                 visibleRows.map((row, index) => (
                   <tr
-                    key={`${row.assetID ?? "asset"}-${row.reportDate ?? index}`}
-                    className="transition-colors hover:bg-[#fafbfc] dark:hover:bg-gray-800/50"
+                    key={`${row.assetID ?? "row"}-${row.reportDate ?? index}-${index}`}
+                    className="hover:bg-[#f8fafc] dark:hover:bg-gray-800/50"
                   >
-                    <td className="whitespace-nowrap px-3 py-3 text-[#667085]">
+                    <td className="whitespace-nowrap px-3 py-2.5 text-[#667085] dark:text-slate-400">
                       {(pageNumber - 1) * pageSize + index + 1}
                     </td>
-                    <td className="whitespace-nowrap px-3 py-3 font-medium text-[#182230] dark:text-slate-200">
+                    <td className="whitespace-nowrap px-3 py-2.5 font-medium text-[#182230] dark:text-white">
                       {formatDate(row.reportDate)}
                     </td>
-                    <td className="px-3 py-3">
-                      <div className="grid gap-0.5">
-                        <strong className="whitespace-nowrap text-[#182230] dark:text-white">
-                          {row.assetCode || `#${row.assetID ?? "—"}`}
-                        </strong>
-                        <span className="whitespace-nowrap text-[11px] text-[#667085]">
-                          {row.assetName || ""}
-                        </span>
-                      </div>
+                    <td className="whitespace-nowrap px-3 py-2.5 text-[#344054] dark:text-slate-200">
+                      {row.assetCode || row.assetName || row.assetID || "—"}
                     </td>
-                    <td className="whitespace-nowrap px-3 py-3 text-[#475467] dark:text-slate-300">
-                      {row.batterySerialNo ||
-                        (row.batteryID ? `#${row.batteryID}` : "—")}
+                    <td className="whitespace-nowrap px-3 py-2.5 text-[#667085] dark:text-slate-400">
+                      {row.batterySerialNo || row.batteryID || "—"}
                     </td>
-                    <td className="whitespace-nowrap px-3 py-3">
-                      {formatUnit(row.openingSOCPercent, "%")}
-                    </td>
-                    <td className="whitespace-nowrap px-3 py-3">
-                      <span className="inline-flex min-w-[54px] justify-center rounded-full bg-[#ecfdf3] px-2 py-1 font-extrabold text-[#067647] dark:bg-emerald-950/40 dark:text-emerald-300">
-                        {formatUnit(row.closingSOCPercent, "%")}
-                      </span>
-                    </td>
-                    <td className="whitespace-nowrap px-3 py-3">
-                      {formatUnit(row.averageSOHPercent, "%")}
-                    </td>
-                    <td className="whitespace-nowrap px-3 py-3">
-                      {formatUnit(row.energyConsumedKWh, "kWh", 2)}
-                    </td>
-                    <td className="whitespace-nowrap px-3 py-3">
-                      {formatUnit(row.energyChargedKWh, "kWh", 2)}
-                    </td>
-                    <td className="whitespace-nowrap px-3 py-3">
-                      <div>
-                        {row.chargingMinutes == null
-                          ? "—"
-                          : `${formatNumber(row.chargingMinutes, 0)} min`}
-                      </div>
-                      <small className="text-[#667085]">
-                        {row.chargingSessions ?? 0} sessions
-                      </small>
-                    </td>
-                    <td className="whitespace-nowrap px-3 py-3">
-                      {formatUnit(row.maximumBatteryTemperatureC, "°C")}
-                    </td>
-                    <td className="whitespace-nowrap px-3 py-3">
-                      {formatUnit(row.maximumCellDeltaV, "V", 3)}
-                    </td>
-                    <td className="whitespace-nowrap px-3 py-3">
-                      <span
-                        className={
-                          row.faultCount
-                            ? "font-extrabold text-[#b42318]"
-                            : "text-[#475467] dark:text-slate-300"
-                        }
-                      >
-                        {row.faultCount ?? 0}
-                      </span>
-                    </td>
-                    <td className="whitespace-nowrap px-3 py-3">
-                      <span
-                        className={`inline-flex rounded-full px-2 py-1 text-[11px] font-extrabold ring-1 ring-inset ${getConditionClass(row.batteryCondition)}`}
-                      >
-                        {conditionLabel(row.batteryCondition)}
-                      </span>
-                    </td>
+                    {activeParameters.map((param) => {
+                      const value = getParameterValue(row, param);
+                      if (param === "Battery Condition") {
+                        return (
+                          <td key={param} className="whitespace-nowrap px-3 py-2.5">
+                            <span
+                              className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ring-inset ${getConditionClass(
+                                row.batteryCondition,
+                              )}`}
+                            >
+                              {value}
+                            </span>
+                          </td>
+                        );
+                      }
+                      return (
+                        <td
+                          key={param}
+                          className="whitespace-nowrap px-3 py-2.5 text-[#344054] dark:text-slate-200"
+                        >
+                          {value}
+                        </td>
+                      );
+                    })}
                   </tr>
                 ))
               )}
@@ -1050,52 +1036,50 @@ export default function BmsSummaryReport() {
           </table>
         </div>
 
-        {/* Footer / pagination */}
-        <footer className="flex shrink-0 flex-col gap-3 border-t border-[#e6e9ee] px-4 py-3 dark:border-gray-800 sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-xs text-[#667085] dark:text-slate-400">
-            Showing {visibleRows.length ? (pageNumber - 1) * pageSize + 1 : 0}–
-            {Math.min(pageNumber * pageSize, totalRows)} of {totalRows} entries
-          </p>
-          <div className="flex items-center justify-end gap-3">
+        {/* Pagination footer */}
+        <div className="flex shrink-0 flex-col gap-3 border-t border-[#e6e9ee] px-3 py-3 text-xs text-[#667085] dark:border-gray-800 dark:text-slate-400 sm:flex-row sm:items-center sm:justify-between sm:px-4">
+          <div className="flex items-center gap-2">
+            <span>Rows per page:</span>
+            <select
+              value={pageSize}
+              onChange={(event) => {
+                setPageSize(Number(event.target.value));
+                setPageNumber(1);
+              }}
+              className="h-8 rounded-md border border-[#d0d5dd] bg-white px-2 text-xs text-[#182230] dark:border-gray-700 dark:bg-gray-800 dark:text-white"
+            >
+              {[10, 25, 50, 100, 200].map((size) => (
+                <option key={size} value={size}>
+                  {size}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="flex items-center gap-2">
             <button
               type="button"
-              disabled={!hasGenerated || pageNumber <= 1 || loading}
-              onClick={() =>
-                setPageNumber((current) => Math.max(1, current - 1))
-              }
-              className="min-h-[34px] rounded-lg border border-[#d0d5dd] bg-white px-3 text-xs font-semibold text-[#344054] transition hover:bg-[#f7f8fa] disabled:cursor-not-allowed disabled:opacity-40 dark:border-gray-700 dark:bg-gray-800 dark:text-slate-200 dark:hover:bg-gray-700"
+              disabled={pageNumber <= 1 || loading}
+              onClick={() => setPageNumber((p) => Math.max(1, p - 1))}
+              className="h-8 rounded-md border border-[#d0d5dd] bg-white px-3 font-semibold text-[#344054] disabled:cursor-not-allowed disabled:opacity-40 dark:border-gray-700 dark:bg-gray-800 dark:text-slate-200"
             >
               Previous
             </button>
-            <span className="whitespace-nowrap text-xs text-[#667085] dark:text-slate-400">
-              Page{" "}
-              <strong className="text-[#182230] dark:text-white">
-                {pageNumber}
-              </strong>{" "}
-              of{" "}
-              <strong className="text-[#182230] dark:text-white">
-                {totalPages}
-              </strong>
+            <span>
+              Page <strong className="text-[#182230] dark:text-white">{pageNumber}</strong> of{" "}
+              <strong className="text-[#182230] dark:text-white">{totalPages}</strong>
             </span>
             <button
               type="button"
-              disabled={!hasGenerated || pageNumber >= totalPages || loading}
-              onClick={() =>
-                setPageNumber((current) => Math.min(totalPages, current + 1))
-              }
-              className="min-h-[34px] rounded-lg border border-[#d0d5dd] bg-white px-3 text-xs font-semibold text-[#344054] transition hover:bg-[#f7f8fa] disabled:cursor-not-allowed disabled:opacity-40 dark:border-gray-700 dark:bg-gray-800 dark:text-slate-200 dark:hover:bg-gray-700"
+              disabled={pageNumber >= totalPages || loading}
+              onClick={() => setPageNumber((p) => Math.min(totalPages, p + 1))}
+              className="h-8 rounded-md border border-[#d0d5dd] bg-white px-3 font-semibold text-[#344054] disabled:cursor-not-allowed disabled:opacity-40 dark:border-gray-700 dark:bg-gray-800 dark:text-slate-200"
             >
               Next
             </button>
           </div>
-        </footer>
+        </div>
       </div>
-
-      {!hasGenerated && (
-        <p className="text-center text-xs text-[#98a2b3] dark:text-slate-500">
-          Report data is loaded after you click Generate.
-        </p>
-      )}
     </section>
   );
 }

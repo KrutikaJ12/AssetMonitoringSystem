@@ -1,13 +1,13 @@
-import { useState } from "react";
-import { Link, useNavigate } from "react-router";
+import { useState, type FormEvent } from "react";
+import { Link /*, useNavigate */ } from "react-router";
 import { EyeCloseIcon, EyeIcon } from "../../icons";
 import Label from "../form/Label";
 import Input from "../form/input/InputField";
 import Checkbox from "../form/input/Checkbox";
 import Button from "../ui/button/Button";
-import { login } from "../../api/authApi";
-import { setAxiosAuthHeader } from "../../services";
-import { useMutation } from "@tanstack/react-query";
+// import { login } from "../../api/authApi";
+// import { setAxiosAuthHeader } from "../../services";
+// import { useMutation } from "@tanstack/react-query";
 import { useLogin } from "../../hooks/useLogin";
 
 export default function SignInForm() {
@@ -15,7 +15,7 @@ export default function SignInForm() {
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [isChecked, setIsChecked] = useState(false);
-  const navigate=useNavigate()
+  // const navigate = useNavigate();
   const loginMutation = useLogin();
   // async function handleSubmit(e) {
   //   e.preventDefault();
@@ -30,13 +30,13 @@ export default function SignInForm() {
   //     console.log("Error", error);
   //   }
   // }
-  const handleSubmit = (e) => {
-     e.preventDefault();
+  const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
     loginMutation.mutate({
-        loginId,
-        password
+      loginId,
+      password,
     });
-};
+  };
   return (
     <div className="flex flex-col w-[25%] border flex-1">
       {/* <div className="w-full max-w-md pt-10 mx-auto">

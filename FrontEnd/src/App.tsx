@@ -42,16 +42,14 @@ import BmsSummaryReport from "./pages/Reports/BmsSummaryReport";
 import BmsCellReport from "./pages/Reports/BmsCellReport";
 import { useAuth } from "./hooks/useAuth";
 
-
-
-
 function BmsCustomerGuard({ children }: { children: React.ReactNode }) {
   const { user } = useAuth();
   const currentCustomerId = Number(
     (user as { customerId?: number; CustomerID?: number } | null)?.customerId ??
-      (user as { customerId?: number; CustomerID?: number } | null)?.CustomerID ??
+      (user as { customerId?: number; CustomerID?: number } | null)
+        ?.CustomerID ??
       localStorage.getItem("customerId") ??
-      localStorage.getItem("CustomerID")
+      localStorage.getItem("CustomerID"),
   );
 
   if (currentCustomerId === 1) {
@@ -114,60 +112,55 @@ export default function App() {
                 </ProtectedRoute>
               }
             />
-
             {/* BMS ROUTE */}
-<Route
-  path="/admin/bms"
-  element={
-    <ProtectedRoute>
-      <PermissionRoute permission="ASSET_VIEW">
-        <BmsPage />
-      </PermissionRoute>
-    </ProtectedRoute>
-  }
-/>
-
-{/* Optional: Agar Site Manager ke liye bhi chahiye */}
-<Route
-  path="/siteManager/bms"
-  element={
-    <ProtectedRoute>
-      <PermissionRoute permission="ASSET_VIEW">
-        <BmsPage />
-      </PermissionRoute>
-    </ProtectedRoute>
-  }
-/>
-
-{/* Route for BMS Summary Report */}
-<Route
-  path="/admin/reports/bmssummaryreport"
-  element={
-    <ProtectedRoute>
-      <PermissionRoute permission="REPORT_VIEW">
-       <BmsCustomerGuard>
-          <BmsSummaryReport />
-        </BmsCustomerGuard>
-      </PermissionRoute>
-    </ProtectedRoute>
-  }
-/>
-
-{/* Route for BMS Summary Report */}
-<Route
-  path="/admin/reports/bmscellreport"
-  element={
-    <ProtectedRoute>
-      <PermissionRoute permission="REPORT_VIEW">
-       <BmsCustomerGuard>
-          <BmsCellReport />
-        </BmsCustomerGuard>
-      </PermissionRoute>
-    </ProtectedRoute>
-  }
-/>
-
-              {/* 2. LIVE TRACKING ROUTE ADD KIYA GAYA HAS */}
+            <Route
+              path="/admin/bms"
+              element={
+                <ProtectedRoute>
+                  <PermissionRoute permission="ASSET_VIEW">
+                    <BmsPage />
+                  </PermissionRoute>
+                </ProtectedRoute>
+              }
+            />
+            {/* Optional: Agar Site Manager ke liye bhi chahiye */}
+            <Route
+              path="/siteManager/bms"
+              element={
+                <ProtectedRoute>
+                  <PermissionRoute permission="ASSET_VIEW">
+                    <BmsPage />
+                  </PermissionRoute>
+                </ProtectedRoute>
+              }
+            />
+            {/* Route for BMS Summary Report */}
+            <Route
+              path="/admin/reports/bmssummaryreport"
+              element={
+                <ProtectedRoute>
+                  <PermissionRoute permission="REPORT_VIEW">
+                    <BmsCustomerGuard>
+                      <BmsSummaryReport />
+                    </BmsCustomerGuard>
+                  </PermissionRoute>
+                </ProtectedRoute>
+              }
+            />
+            {/* Route for BMS Summary Report */}
+            <Route
+              path="/admin/reports/bmscellreport"
+              element={
+                <ProtectedRoute>
+                  <PermissionRoute permission="REPORT_VIEW">
+                    <BmsCustomerGuard>
+                      <BmsCellReport />
+                    </BmsCustomerGuard>
+                  </PermissionRoute>
+                </ProtectedRoute>
+              }
+            />
+            {/* 2. LIVE TRACKING ROUTE ADD KIYA GAYA HAS */}
             <Route
               path="/admin/live-tracking"
               element={
@@ -178,10 +171,6 @@ export default function App() {
                 </ProtectedRoute>
               }
             />
-
-
-
-
             <Route
               path="/admin/operators"
               element={
@@ -242,7 +231,6 @@ export default function App() {
                 </ProtectedRoute>
               }
             />
-          
             {/* Route for Start-Stop Report */}
             <Route
               path="/admin/reports/startstopreport"
@@ -287,19 +275,17 @@ export default function App() {
                 </ProtectedRoute>
               }
             />
-
-
-              {/*Route for viewing report details of a specific asset.*/}
-           <Route
-  path="/admin/reports/:assetId"
-  element={
-    <ProtectedRoute>
-      <PermissionRoute permission="REPORT_VIEW">
-        <ReportDetails />
-      </PermissionRoute>
-    </ProtectedRoute>
-  }
-/>
+            {/*Route for viewing report details of a specific asset.*/}
+            <Route
+              path="/admin/reports/:assetId"
+              element={
+                <ProtectedRoute>
+                  <PermissionRoute permission="REPORT_VIEW">
+                    <ReportDetails />
+                  </PermissionRoute>
+                </ProtectedRoute>
+              }
+            />
             <Route
               path="/users"
               element={
@@ -312,17 +298,16 @@ export default function App() {
             />
             {/* <Route path="/admin" element={<AdminDashboard />} /> */}
             <Route path="/siteManager" element={<SiteManagerDashboard />} />
-              <Route
-  path="/siteManager/live-tracking"
-  element={
-    <ProtectedRoute>
-      <PermissionRoute permission="SITE_VIEW">
-        <LiveTrackingPage/>
-      </PermissionRoute>
-    </ProtectedRoute>
-  }
-/>
-
+            <Route
+              path="/siteManager/live-tracking"
+              element={
+                <ProtectedRoute>
+                  <PermissionRoute permission="SITE_VIEW">
+                    <LiveTrackingPage />
+                  </PermissionRoute>
+                </ProtectedRoute>
+              }
+            />
             <Route path="/operator" element={<OperatorDashboard />} />
             {/* Others Page */}
             <Route path="/profile" element={<UserProfiles />} />
@@ -350,7 +335,6 @@ export default function App() {
 
           {/* Fallback Route */}
           <Route path="*" element={<NotFound />} />
-          
         </Routes>
       </Router>
     </>

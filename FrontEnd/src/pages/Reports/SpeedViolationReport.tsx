@@ -1,4 +1,3 @@
-
 import { useState } from "react";
 import ReportFilter from "../../components/Reports/ReportFilter";
 import jsPDF from "jspdf";
@@ -8,6 +7,25 @@ import { useSpeedViolationReports } from "../../hooks/useReports";
 // =======================================================
 // SPEED VIOLATION DATA TYPE
 // =======================================================
+
+interface ReportFilterValues {
+  assetId: number;
+  fromDate: string;
+  toDate: string;
+  reportType: "day" | "week" | "month";
+}
+
+interface SpeedViolationApiItem {
+  Id?: number;
+  AssetId?: string;
+  Date?: string;
+  Time?: string;
+  Location?: string;
+  Speed?: string | number;
+  SpeedLimit?: string | number;
+  Status?: string;
+  DriverName?: string;
+}
 
 interface SpeedViolationData {
   id?: number;
@@ -42,19 +60,22 @@ const SpeedViolationReport = () => {
   // API DATA
   // =====================================================
 
-const reportsData: SpeedViolationData[] = (response?.data ?? []).map(
-  (item: any) => ({
+  const rawRows: SpeedViolationApiItem[] = Array.isArray(response?.data)
+    ? response.data
+    : [];
+
+  const reportsData: SpeedViolationData[] = rawRows.map((item) => ({
     id: item.Id,
-    assetId: item.AssetId,
-    date: item.Date,
-    time: item.Time,
-    location: item.Location,
-    speed: item.Speed,
-    speedLimit: item.SpeedLimit,
-    status: item.Status,
-    driverName: item.DriverName,
-  })
-);
+    assetId: item.AssetId ?? "",
+    date: item.Date ?? "",
+    time: item.Time ?? "",
+    location: item.Location ?? "",
+    speed: item.Speed ?? "",
+    speedLimit: item.SpeedLimit ?? "",
+    status: item.Status ?? "",
+    driverName: item.DriverName ?? "",
+  }));
+
   console.log("Speed Violation API Response:", response);
   console.log("Speed Violation Reports:", reportsData);
 
@@ -62,12 +83,18 @@ const reportsData: SpeedViolationData[] = (response?.data ?? []).map(
   // GENERATE REPORT
   // =====================================================
 
-  const handleGenerate = () => {
+  const handleGenerate = (filters: ReportFilterValues) => {
+    setAssetId(String(filters.assetId));
+    setStartDate(filters.fromDate ? new Date(filters.fromDate) : undefined);
+    setEndDate(filters.toDate ? new Date(filters.toDate) : undefined);
+    setSpeedLimit("");
+
     console.log({
       assetId,
       startDate,
       endDate,
       speedLimit,
+      filters,
     });
   };
 
@@ -258,7 +285,7 @@ const reportsData: SpeedViolationData[] = (response?.data ?? []).map(
       </div>
 
       {/* FILTER */}
-      <ReportFilter showSpeedLimit={true} />
+      <ReportFilter showSpeedLimit={true} onGenerate={handleGenerate} />
 
       {/* TABLE CARD */}
       <div className="mt-6 overflow-hidden rounded-2xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-white/[0.03]">

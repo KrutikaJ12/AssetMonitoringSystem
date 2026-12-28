@@ -6,11 +6,53 @@ import Select from "../../components/form/Select";
 import Label from "../../components/form/Label";
 import Button from "../../components/ui/button/Button";
 import { useCreateUser, useUpdateUser } from "../../hooks/useUsers";
-const UserModal = ({ isOpen, onClose, mode, selectedUser }) => {
+
+interface UserRole {
+  roleId?: string | number;
+  roleName?: string;
+}
+
+interface UserSite {
+  siteId: string | number;
+}
+
+export interface ModalUserItem {
+  userId?: string | number;
+  id?: string | number;
+  fullName?: string;
+  userName?: string;
+  emailId?: string;
+  mobileNo?: string;
+  isActive?: boolean;
+  IsActive?: boolean;
+  roles?: UserRole[];
+  sites?: UserSite[];
+}
+
+type ModalMode = "add" | "edit" | "view" | "delete" | "reset-password";
+
+interface UserModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  mode: ModalMode;
+  selectedUser: ModalUserItem | null;
+}
+
+interface UserFormData {
+  fullName: string;
+  userName: string;
+  emailId: string;
+  mobileNo: string;
+  roleId: string;
+  siteIds: string[];
+  isActive: boolean;
+}
+
+const UserModal = ({ isOpen, onClose, mode, selectedUser }: UserModalProps) => {
   console.log("beforeselectedUser:", selectedUser);
   const createUserMutation = useCreateUser();
   const updateUserMutation = useUpdateUser();
-  const [formData, setFormData] = useState({
+  const [formData, setFormData] = useState<UserFormData>({
     fullName: "",
     userName: "",
     emailId: "",
@@ -18,7 +60,7 @@ const UserModal = ({ isOpen, onClose, mode, selectedUser }) => {
     // password: "",
     // confirmPassword: "",
     roleId: "",
-    siteIds: "",
+    siteIds: [],
     isActive: true,
   });
   const roleOptions = [
@@ -55,15 +97,16 @@ const UserModal = ({ isOpen, onClose, mode, selectedUser }) => {
   ];
   useEffect(() => {
     if (selectedUser && (mode === "edit" || mode === "view")) {
-      console.log(12)
+      console.log(12);
+      const firstRoleId = selectedUser.roles?.[0]?.roleId;
       setFormData({
         fullName: selectedUser.fullName || "",
         userName: selectedUser.userName || "",
         emailId: selectedUser.emailId ?? "",
         mobileNo: selectedUser.mobileNo ?? "",
-        roleId: selectedUser.roles?.[0]?.roleId ?? "",
+        roleId: firstRoleId !== undefined ? String(firstRoleId) : "",
         siteIds: selectedUser.sites?.map((site) => String(site.siteId)) || [],
-        isActive: selectedUser.IsActive ?? true,
+        isActive: selectedUser.isActive ?? selectedUser.IsActive ?? true,
       });
     }
 
@@ -74,12 +117,16 @@ const UserModal = ({ isOpen, onClose, mode, selectedUser }) => {
         emailId: "",
         mobileNo: "",
         roleId: "",
-        siteIds: "",
+        siteIds: [],
         isActive: true,
       });
     }
   }, [selectedUser, mode]);
-  const modalConfig = {
+
+  const modalConfig: Record<
+    "add" | "edit" | "view",
+    { title: string; buttonText: string }
+  > = {
     add: {
       title: "Add User",
       buttonText: "Save User",
@@ -92,34 +139,58 @@ const UserModal = ({ isOpen, onClose, mode, selectedUser }) => {
       title: "View User",
       buttonText: "Close",
     },
-  }
+  };
 
-const handleSubmit = () => {
-  if (mode === "add") {
-    createUserMutation.mutate(formData, {
-      onSuccess: () => {
-        onClose();
-      },
-    });
-  }
+  const activeMode: "add" | "edit" | "view" =
+    mode === "edit" || mode === "view" ? mode : "add";
 
-  if (mode === "edit") {
-    updateUserMutation.mutate(
-      {
-        userId: selectedUser.userId,
-        userData: formData,
-      },
-      {
+  const handleSubmit = () => {
+    if (activeMode === "view") {
+      onClose();
+      return;
+    }
+
+    const payload = {
+      fullName: formData.fullName.trim(),
+      userName: formData.userName.trim(),
+      emailId: formData.emailId.trim(),
+      mobileNo: formData.mobileNo.trim(),
+      roleId: Number(formData.roleId),
+      siteIds: formData.siteIds.map(Number),
+      isActive: formData.isActive,
+    };
+
+    if (activeMode === "add") {
+      createUserMutation.mutate(payload as never, {
         onSuccess: () => {
           onClose();
         },
-      }
-    );
-  }
-};
+      });
+    }
+
+    if (activeMode === "edit") {
+      const userId = selectedUser?.userId ?? selectedUser?.id;
+      if (userId === undefined) return;
+
+      updateUserMutation.mutate(
+        {
+          userId,
+          userData: payload,
+        } as never,
+        {
+          onSuccess: () => {
+            onClose();
+          },
+        }
+      );
+    }
+  };
+
   return (
     <Modal isOpen={isOpen} onClose={onClose}>
-      <h2 className="text-2xl font-semibold mb-3">{modalConfig[mode].title}</h2>
+      <h2 className="text-2xl font-semibold mb-3">
+        {modalConfig[activeMode].title}
+      </h2>
       <div className="grid grid-cols-2 gap-5">
         <div>
           <label className="mb-2 block text-sm font-medium">Full Name</label>
@@ -217,7 +288,7 @@ const handleSubmit = () => {
             options={roleOptions}
             placeholder="Select Role"
             value={formData.roleId}
-            onChange={(value) =>
+            onChange={(value: string) =>
               setFormData({
                 ...formData,
                 roleId: value,
@@ -237,7 +308,7 @@ const handleSubmit = () => {
                 <input
                   type="checkbox"
                   value={site.value}
-                  checked={formData.siteIds?.includes(site.value)}
+                  checked={formData.siteIds.includes(site.value)}
                   onChange={(e) => {
                     const siteId = e.target.value;
 
@@ -270,10 +341,10 @@ const handleSubmit = () => {
                 value="Active"
                 label="Active"
                 checked={formData.isActive}
-                onChange={(value) =>
+                onChange={() =>
                   setFormData({
                     ...formData,
-                    isActive: value,
+                    isActive: true,
                   })
                 }
               />
@@ -284,10 +355,10 @@ const handleSubmit = () => {
                 value="Inactive"
                 label="Inactive"
                 checked={!formData.isActive}
-                onChange={(value) =>
+                onChange={() =>
                   setFormData({
                     ...formData,
-                    isActive: value,
+                    isActive: false,
                   })
                 }
               />
@@ -295,19 +366,15 @@ const handleSubmit = () => {
           </div>
         </div>
       </div>
-     <div className="flex justify-between mt-5">
-  <Button
-    size="md"
-    variant="outline"
-    onClick={onClose}
-  >
-    Cancel
-  </Button>
+      <div className="flex justify-between mt-5">
+        <Button size="md" variant="outline" onClick={onClose}>
+          Cancel
+        </Button>
 
-  <Button onClick={handleSubmit}>
-    {modalConfig[mode].buttonText}
-  </Button>
-</div>
+        <Button onClick={handleSubmit}>
+          {modalConfig[activeMode].buttonText}
+        </Button>
+      </div>
     </Modal>
   );
 };

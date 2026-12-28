@@ -31,23 +31,30 @@ interface MapAsset extends MapCoordinates {
   CurrentStatus?: string;
   Status?: string;
   SpeedKph?: number | string | null;
+  SiteID?: number | string;
+  SiteName?: string;
+  LocationName?: string;
 }
 
 interface MapSite extends MapCoordinates {
-  SiteID: number | string;
+  SiteID?: number | string;
   SiteName?: string;
   Name?: string;
   LocationName?: string;
   RadiusMeters?: number;
   Assets?: MapAsset[];
 }
-
 interface MapSiteClickData extends MapCoordinates {
-  SiteName?: string;
-  LocationName?: string;
-  Assets?: MapAsset[];
   SiteID?: number | string;
+  siteId?: number | string;
+  SiteName?: string;
+  siteName?: string;
   Name?: string;
+  LocationName?: string;
+  locationName?: string;
+  Location?: string;
+  IsActive?: boolean;
+  Assets?: MapAsset[];
 }
 
 interface LiveMapProps {
@@ -399,7 +406,7 @@ const handleSiteClick = (site: MapSiteClickData) => {
             const radius = Number(site.RadiusMeters) || geofenceRadius;
 
             return (
-              <React.Fragment key={site.SiteID}>
+            <React.Fragment key={site.SiteID ?? `${lat}-${lng}`}>
                 <Circle
                   center={[lat, lng]}
                   radius={radius}

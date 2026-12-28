@@ -1,17 +1,16 @@
 
-import { httpMethods, httpRequest } from "../services";
-
+import { httpRequest, HttpMethods } from "../services";
 export const getusersData = () => {
   return httpRequest({
     url: "/users",
-    method: httpMethods.get,
+    method: HttpMethods.GET,
   });
 };
 
 export const createUserData = <T extends object>(userData: T) => {
   return httpRequest<undefined, T>({
     url: "/users",
-    method: httpMethods.post,
+   method: HttpMethods.POST,
     payload: userData,
   });
 };
@@ -22,7 +21,7 @@ export const updateUserData = <T extends object>(
 ) => {
   return httpRequest<undefined, T>({
     url: `/users/${userId}`,
-    method: httpMethods.put,
+   method: HttpMethods.PUT,
     payload: userData,
   });
 };

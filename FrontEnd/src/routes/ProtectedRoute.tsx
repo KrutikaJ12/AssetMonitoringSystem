@@ -1,13 +1,15 @@
-import {
-    Navigate,
-    useLocation
-} from "react-router";
+import { type ReactNode } from "react";
+import { Navigate, useLocation } from "react-router";
 
 import { useAuth } from "../hooks/useAuth"
 
+interface ProtectedRouteProps {
+  children: ReactNode;
+}
+
 export default function ProtectedRoute({
-    children
-}) {
+  children,
+}: ProtectedRouteProps) {
     const { isAuthenticated } = useAuth();
     const location = useLocation();
 
@@ -23,5 +25,5 @@ export default function ProtectedRoute({
         );
     }
 
-    return children;
+    return <>{children}</>;
 }

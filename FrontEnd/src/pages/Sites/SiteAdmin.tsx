@@ -1,12 +1,4 @@
-import {
-  Delete,
-  Download,
-  Eye,
-  MapPin,
-  Search,
-  SquarePen,
-  Trash2,
-} from "lucide-react";
+import { Eye, MapPin, Search, SquarePen, Trash2 } from "lucide-react";
 import Button from "../../components/ui/button/Button";
 import {
   Table,
@@ -17,30 +9,43 @@ import {
 } from "../../components/ui/table";
 import { useState } from "react";
 import { useAuth } from "../../hooks/useAuth";
-import { Modal } from "../../components/ui/modal";
 import Badge from "../../components/ui/badge/Badge";
-import AssetDetails from "../../components/tables/BasicTables/AssetDetails";
-import Buttons from "../UiElements/Buttons";
 import SiteModal from "./SiteModal";
 import DeleteConfirmationModal from "../../components/common/DeleteConfirmationModal";
 import { useSites } from "../../hooks/useSites";
 import { useNavigate } from "react-router";
 
-const SiteAdmin = (Asset) => {
+interface SiteItem {
+  SiteID?: string | number;
+  SiteName?: string;
+  LocationName?: string;
+  Location?: string;
+  AssetCount?: number;
+  IsActive?: boolean;
+  status?: string;
+  SiteManagerName?: string;
+  Latitude?: number;
+  Longitude?: number;
+  site?: string;
+}
+
+type ModalMode = "add" | "edit" | "view" | "delete" | "reset-password";
+
+const SiteAdmin = () => {
   const { data, isLoading, error } = useSites();
-  console.log("siteData", data);
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const [selectedSite, setSelectedSite] = useState("");
+  const [selectedSite, setSelectedSite] = useState<SiteItem | null>(null);
   const [selectedSiteFilter, setSelectedSiteFilter] = useState("");
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
-  const [mode, setMode] = useState<
-    "add" | "edit" | "view" | "delete" | "reset-password"
-  >("add");
+  const [mode, setMode] = useState<ModalMode>("add");
   const [search, setSearch] = useState("");
-  const navigate = useNavigate();
   const [status, setStatus] = useState("");
-  const hasFilters = search || selectedSite || status;
-  const [isSelectedAsset, setSelectedAsset] = useState<any>(null);
+  const [isSelectedAsset, setSelectedAsset] = useState<SiteItem | null>(null);
+
+  const navigate = useNavigate();
+  const { hasPermission } = useAuth();
+
+  const hasFilters = Boolean(search || selectedSiteFilter || status);
 
   const sites = [
     { code: "MUM", name: "Mumbai" },
@@ -48,37 +53,46 @@ const SiteAdmin = (Asset) => {
     { code: "VAS", name: "Vashi" },
   ];
 
-  const filteredData = data?.data?.filter((site) => {
+  const siteList: SiteItem[] = Array.isArray(data?.data) ? data.data : [];
+
+  const filteredData = siteList.filter((site) => {
     const matchSite = selectedSiteFilter
-      ? site.site === selectedSiteFilter
+      ? site.LocationName?.toLowerCase().includes(selectedSiteFilter.toLowerCase()) ||
+        site.site === selectedSiteFilter
       : true;
+
     const matchSearch = search
       ? site.SiteName?.toLowerCase().includes(search.toLowerCase()) ||
         site.LocationName?.toLowerCase().includes(search.toLowerCase())
       : true;
-    return matchSite && matchSearch;
+
+    const matchStatus = status
+      ? status === "active"
+        ? Boolean(site.IsActive)
+        : !site.IsActive
+      : true;
+
+    return matchSite && matchSearch && matchStatus;
   });
 
   const clearFilters = () => {
     setSearch("");
-    setSelectedSite("");
     setSelectedSiteFilter("");
+    setStatus("");
   };
 
-  const { hasPermission } = useAuth();
-
-  const handleDelete = (user) => {
-    setSelectedAsset(user);
+  const handleDelete = (site: SiteItem) => {
+    setSelectedAsset(site);
     setIsDeleteModalOpen(true);
   };
 
   const onDelete = () => {
-    console.log("Deleted successfully");
+    console.log("Deleted successfully", isSelectedAsset?.SiteID);
     setIsDeleteModalOpen(false);
+    setSelectedAsset(null);
   };
 
-  // Live Map redirect handler function
-  const handleNavigateToLiveMap = (site) => {
+  const handleNavigateToLiveMap = (site: SiteItem) => {
     navigate("/admin/live-tracking", {
       state: {
         siteId: site.SiteID,
@@ -89,6 +103,18 @@ const SiteAdmin = (Asset) => {
       },
     });
   };
+
+  if (isLoading) {
+    return <div className="p-4 text-sm text-gray-500">Loading sites...</div>;
+  }
+
+  if (error) {
+    return (
+      <div className="p-4 text-sm text-red-500">
+        Failed to load sites. Please try again.
+      </div>
+    );
+  }
 
   return (
     <>
@@ -102,6 +128,7 @@ const SiteAdmin = (Asset) => {
           </Button>
           <Button
             onClick={() => {
+              setSelectedSite(null);
               setIsModalOpen(true);
               setMode("add");
             }}
@@ -112,7 +139,6 @@ const SiteAdmin = (Asset) => {
       </div>
 
       <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white px-4 pb-3 pt-4 dark:border-gray-800 dark:bg-white/[0.03] sm:px-6">
-        {/* Search + City/Branch Filters */}
         <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:flex-wrap">
           <div className="relative flex-1 min-w-[200px]">
             <Search
@@ -128,15 +154,19 @@ const SiteAdmin = (Asset) => {
             />
           </div>
 
-          <Button size="sm" variant="outline">
-            Status
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() =>
+              setStatus((prev) => (prev === "" ? "active" : prev === "active" ? "inactive" : ""))
+            }
+          >
+            {status ? `Status: ${status}` : "Status"}
           </Button>
 
           <select
-            value={selectedSite}
-            onChange={(e) => {
-              setSelectedSite(e.target.value);
-            }}
+            value={selectedSiteFilter}
+            onChange={(e) => setSelectedSiteFilter(e.target.value)}
             className="rounded-lg border border-gray-300 bg-gray-50 px-3 py-2 text-sm text-gray-700 focus:border-brand-500 focus:outline-none dark:border-gray-700 dark:bg-gray-800 dark:text-white min-w-[150px]"
           >
             <option value="">All sites</option>
@@ -203,9 +233,8 @@ const SiteAdmin = (Asset) => {
             </TableHeader>
 
             <TableBody className="divide-y divide-gray-100 dark:divide-gray-800">
-              {filteredData?.map((site, index) => (
-                <TableRow key={site.SiteID || index}>
-                  {/* 1. SITE NAME HYPERLINK */}
+              {filteredData.map((site, index) => (
+                <TableRow key={site.SiteID ?? index}>
                   <TableCell className="py-3">
                     <button
                       onClick={() => handleNavigateToLiveMap(site)}
@@ -219,7 +248,6 @@ const SiteAdmin = (Asset) => {
                     </button>
                   </TableCell>
 
-                  {/* 2. LOCATION NAME HYPERLINK */}
                   <TableCell className="py-3 text-theme-sm">
                     <button
                       onClick={() => handleNavigateToLiveMap(site)}
@@ -229,7 +257,6 @@ const SiteAdmin = (Asset) => {
                     </button>
                   </TableCell>
 
-
                   <TableCell>
                     <button
                       onClick={() =>
@@ -237,7 +264,7 @@ const SiteAdmin = (Asset) => {
                       }
                       className="font-medium text-brand-500 hover:underline"
                     >
-                      {site.AssetCount}
+                      {site.AssetCount ?? 0}
                     </button>
                   </TableCell>
 
@@ -301,8 +328,8 @@ const SiteAdmin = (Asset) => {
             onClose={() => setIsDeleteModalOpen(false)}
             title="Delete Site"
             message="Are you sure you want to delete this site?"
-            itemName={""}
-            onDelete={() => onDelete()}
+            itemName={isSelectedAsset?.SiteName || ""}
+            onDelete={onDelete}
           />
         </div>
       </div>
