@@ -62,7 +62,7 @@ function BmsCustomerGuard({ children }: { children: React.ReactNode }) {
 export default function App() {
   return (
     <>
-      <Router>
+      <Router basename="/AssetMonitoring">
         <ScrollToTop />
         <Routes>
           <Route path="/" element={<Navigate to="/signin" replace />} />
