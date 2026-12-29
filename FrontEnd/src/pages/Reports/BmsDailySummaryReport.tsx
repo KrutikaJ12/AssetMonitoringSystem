@@ -8,8 +8,11 @@ import React, {
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import {
-  useBmsDailySummaryReport,
-  BmsDailySummaryRecord,
+  useBmsSummaryReport as useBmsDailySummaryReport,
+} from "../../hooks/useBmsSummaryReport";
+
+import type {
+  BmsSummaryRecord as BmsDailySummaryRecord,
 } from "../../hooks/useBmsSummaryReport";
 import { useGetAssets } from "../../hooks/useAssets";
 
@@ -36,6 +39,19 @@ interface BmsReportRow {
   maximumCellDelta: string | number;
   faultCount: string | number;
   batteryCondition: string;
+}
+
+
+interface AssetOptionData {
+  AssetID: number | string;
+  RegistrationNo?: string | null;
+  AssetCode?: string | null;
+  AssetName?: string | null;
+}
+
+interface VehicleOption {
+  value: string;
+  label: string;
 }
 
 type ParameterOption =
@@ -182,11 +198,6 @@ const PARAMETER_ACCESSORS: Record<
 const escapeCsvCell = (val: string | number): string =>
   `"${String(val).replace(/"/g, '""')}"`;
 
-const escapePdfText = (val: string | number): string =>
-  String(val)
-    .replace(/\\/g, "\\\\")
-    .replace(/\(/g, "\\(")
-    .replace(/\)/g, "\\)");
 
 function CalendarIcon() {
   return (
@@ -321,17 +332,22 @@ export default function BmsDailySummaryReport() {
   const [appliedFromDate, setAppliedFromDate] = useState(DEFAULT_DATE);
   const [appliedToDate, setAppliedToDate] = useState(DEFAULT_DATE);
   const [appliedAssetId, setAppliedAssetId] = useState("");
-  const { data: assetsData, isLoading: assetsLoading } = useGetAssets();
-  const assetList = assetsData?.assetData ?? [];
+ const { data: assetsData, isLoading: assetsLoading } = useGetAssets();
 
-  const vehicleOptions = assetList.map((asset) => ({
+const assetList: AssetOptionData[] = (
+  assetsData?.assetData ?? []
+) as AssetOptionData[];
+
+const vehicleOptions: VehicleOption[] = assetList.map(
+  (asset: AssetOptionData): VehicleOption => ({
     value: String(asset.AssetID),
     label:
       asset.RegistrationNo ||
       asset.AssetCode ||
       asset.AssetName ||
       String(asset.AssetID),
-  }));
+  }),
+);
   // vehicleOptions = (assetsData ?? []).map((asset) => ({
   //   value: asset.AssetID,
   //   label: asset.RegistrationNo || asset.AssetCode || asset.AssetName,

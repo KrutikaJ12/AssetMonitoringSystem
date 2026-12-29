@@ -294,7 +294,9 @@ function getParameterValue(row: DailySummaryRow, param: ParameterOption): string
   }
 }
 
-function getParameterSortField(param: ParameterOption): string | null {
+function getParameterSortField(
+  param: ParameterOption,
+): string | null {
   switch (param) {
     case "Asset ID":
       return "AssetCode";
@@ -330,9 +332,10 @@ function getParameterSortField(param: ParameterOption): string | null {
       return "FaultCount";
     case "Battery Condition":
       return "BatteryCondition";
+    default:
+      return null;
   }
 }
-
 function KpiCard({
   label,
   value,
@@ -448,27 +451,27 @@ export default function BmsSummaryReport() {
   const hasGenerated = appliedFilters !== null;
 
   const reportParams = useMemo(
-    () => ({
-      fromDate: appliedFilters?.fromDate,
-      toDate: appliedFilters?.toDate,
-      assetId:
-        appliedFilters?.assetId && appliedFilters.assetId !== "ALL"
-          ? appliedFilters.assetId
-          : undefined,
-      search: appliedFilters?.search || undefined,
-      pageNumber,
-      pageSize,
-      sortBy,
-      sortDirection,
-    }),
-    [appliedFilters, pageNumber, pageSize, sortBy, sortDirection],
-  );
+  () => ({
+    fromDate: appliedFilters?.fromDate ?? "",
+    toDate: appliedFilters?.toDate ?? "",
+    assetId:
+      appliedFilters?.assetId && appliedFilters.assetId !== "ALL"
+        ? appliedFilters.assetId
+        : undefined,
+    search: appliedFilters?.search || undefined,
+    pageNumber,
+    pageSize,
+    sortBy,
+    sortDirection,
+  }),
+  [appliedFilters, pageNumber, pageSize, sortBy, sortDirection],
+);
 
-  const {
-    data,
-    isFetching: loading,
-    error,
-  } = useBmsSummaryReport(reportParams, hasGenerated);
+const {
+  data,
+  isFetching: loading,
+  error,
+} = useBmsSummaryReport(reportParams, hasGenerated);
 
   useEffect(() => {
     if (!paramDropdownOpen) return;
