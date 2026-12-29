@@ -68,8 +68,13 @@ const Reports = () => {
   const location = useLocation();
 
   const { hasPermission } = useAuth();
-  const { mutate: generateAssetSummary, data: reportsData = [] } =
-    useAssetSummaryReports();
+const {
+  mutate: generateAssetSummary,
+  data: reportsResponse,
+} = useAssetSummaryReports();
+
+const reportsData = reportsResponse?.data ?? [];
+
   const [searchParams] = useSearchParams();
 
   const params = {

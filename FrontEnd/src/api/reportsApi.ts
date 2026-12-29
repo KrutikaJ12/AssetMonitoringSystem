@@ -8,7 +8,11 @@ export interface AssetSummaryReport {
   WorkingHours: number;
   FuelConsumedLitres: number | null;
 }
-
+export interface AssetSummaryReportsResponse {
+  success: boolean;
+  data: AssetSummaryReport[];
+  statusCode: number;
+}
 export interface AssetSummaryReportParams {
   assetId: number;
   fromDate: string;
@@ -19,7 +23,7 @@ export interface AssetSummaryReportParams {
 export const getAssetSummaryReports = (
   data: AssetSummaryReportParams,
 ) => {
-  return httpRequest<undefined, AssetSummaryReportParams>({
+  return httpRequest<AssetSummaryReportsResponse, AssetSummaryReportParams>({
     url: "/reports/assets-summary",
     method: HttpMethods.POST,
     payload: data,
