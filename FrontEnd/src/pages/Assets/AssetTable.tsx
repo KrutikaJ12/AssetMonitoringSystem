@@ -385,17 +385,12 @@ export function AssetTable() {
 
                   {/* Asset Type Body Cell with Matching Padding */}
                   <TableCell className="py-3 px-3 text-left text-gray-500 text-theme-sm dark:text-gray-400">
-                    <div className="flex items-center">
-                      (
-                      <span className="flex h-6 w-6 items-center justify-center text-lg leading-none">
-                        {getAssetTypeIcon(asset.AssetTypeName)}
-                      </span>
-                      ): (
-                      <span className="flex h-6 w-6 items-center justify-center text-lg leading-none">
-                        🚜
-                      </span>
-                      )<span>{asset.AssetTypeName}</span>
-                    </div>
+                  <div className="flex items-center gap-2">
+  <span className="flex h-6 w-6 items-center justify-center text-lg leading-none">
+    {getAssetTypeIcon(asset.AssetTypeName)}
+  </span>
+  <span>{asset.AssetTypeName}</span>
+</div>
                   </TableCell>
 
                   <TableCell className="py-3 text-left text-theme-sm">
