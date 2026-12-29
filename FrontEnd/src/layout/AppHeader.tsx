@@ -5,6 +5,7 @@ import { useSidebar } from "../context/SidebarContext";
 import { ThemeToggleButton } from "../components/common/ThemeToggleButton";
 import NotificationDropdown from "../components/header/NotificationDropdown";
 import UserDropdown from "../components/header/UserDropdown";
+import algoLogo from "../assets/images/logo/algo-logo.png";
 
 const AppHeader: React.FC = () => {
   const [isApplicationMenuOpen, setApplicationMenuOpen] = useState(false);
@@ -83,22 +84,16 @@ const AppHeader: React.FC = () => {
             {/* Cross Icon */}
           </button>
 
-          <Link to="/" className="lg:hidden">
-            <img
-              className="dark:hidden"
-              src="/images/logo/algo-logo.png"
-              alt="Logo"
-              width={80}
-              height={10}
-            />
-            <img
-              className="hidden dark:block"
-              src="/images/logo/algo-logo.png"
-              alt="Logo"
-              width={80}
-              height={10}
-            />
-          </Link>
+         <Link
+  to="/"
+  className="flex lg:hidden items-center justify-center shrink-0"
+>
+  <img
+    src={algoLogo}
+    alt="Algo Logo"
+    className="block h-10 w-auto max-w-[130px] object-contain"
+  />
+</Link>
 
           <button
             onClick={toggleApplicationMenu}

@@ -10,6 +10,8 @@ import {
   PlugInIcon,
 } from "../icons";
 import { useSidebar } from "../context/SidebarContext";
+import algoLogo from "../assets/images/logo/algo-logo.png";
+import { UserRound } from "lucide-react";
 // import SidebarWidget from "./SidebarWidget";
 
 // type NavItem = {
@@ -412,35 +414,24 @@ const AppSidebar: React.FC = () => {
           !isExpanded && !isHovered ? "lg:justify-center" : "justify-start"
         }`}
       >
-        <Link to="/" className="flex justify-center items-center w-full">
-          {isExpanded || isHovered || isMobileOpen ? (
-            <div className="flex justify-center items-center w-full">
-              <img
-                className="dark:hidden"
-                src="/images/logo/algo-logo.png"
-                alt="Logo"
-                width={80}
-                height={20}
-              />
-
-              <img
-                className="hidden dark:block"
-                src="/images/logo/algo-logo.png"
-                alt="Logo"
-                width={150}
-                height={20}
-              />
-            </div>
-          ) : (
-            <img
-              src="/images/logo/algo-logo.png"
-              alt="Logo"
-              width={32}
-              height={20}
-              className="mx-auto"
-            />
-          )}
-        </Link>
+<Link
+  to="/"
+  className="flex w-full items-center justify-center shrink-0"
+>
+  {isExpanded || isHovered || isMobileOpen ? (
+    <img
+      src={algoLogo}
+      alt="Algo Logo"
+      className="h-10 w-auto max-w-[180px] object-contain"
+    />
+  ) : (
+    <img
+      src={algoLogo}
+      alt="Algo Logo"
+      className="h-9 w-9 object-contain"
+    />
+  )}
+</Link>
       </div>
       <div className="flex flex-col overflow-y-auto duration-300 ease-linear no-scrollbar relative">
         <nav className="mb-32">
@@ -480,15 +471,23 @@ const AppSidebar: React.FC = () => {
           </div>
         </nav>
         {/* {isExpanded || isHovered || isMobileOpen ? <SidebarWidget /> : null} */}
-        <div className=" border-t flex p-2 bottom-0 fixed w-[80%]">
-          <div className="border rounded-full h-11 w-11 mr-3 overflow-hidden">
-            <img src="/images/user/owner.jpg" alt="User" />
-          </div>
-          <div>
-            <div>Admin User</div>
-            <div>Super Admin</div>
-          </div>
-        </div>
+        <div className="border-t flex items-center p-2 bottom-0 fixed w-[80%]">
+  <div className="border rounded-full h-11 w-11 mr-3 flex items-center justify-center bg-gray-100 dark:bg-gray-800">
+    <UserRound
+      size={24}
+      className="text-gray-600 dark:text-gray-300"
+    />
+  </div>
+
+  <div>
+    <div className="font-medium text-gray-800 dark:text-white">
+      Admin User
+    </div>
+    <div className="text-sm text-gray-500 dark:text-gray-400">
+      Super Admin
+    </div>
+  </div>
+</div>
       </div>
     </aside>
   );
