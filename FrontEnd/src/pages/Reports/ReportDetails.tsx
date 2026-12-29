@@ -1,6 +1,7 @@
 import { Link, useLocation, useSearchParams } from "react-router";
 import Chart from "react-apexcharts";
-import type { ApexAxisChartSeries, ApexOptions } from "apexcharts";
+import type { ApexOptions } from "apexcharts";
+import type { Props as ChartProps } from "react-apexcharts";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 
@@ -558,7 +559,7 @@ export default function ReportDetails() {
       } => item !== null,
     );
 
-  const serviceTimelineSeries: ApexAxisChartSeries = [
+  const serviceTimelineSeries: ChartProps["series"] = [
     {
       name: "Service time",
       data: serviceTimelineData,

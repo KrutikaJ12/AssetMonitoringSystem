@@ -1,9 +1,4 @@
-import React, {
-  memo,
-  useState,
-  useEffect, // UPDATED
-  useMemo, // UPDATED
-} from "react";
+import { useEffect, useMemo, memo, useState } from "react";
 import { useGetBmsData } from "../../hooks/useBmsInsights";
 import { TabItem, Tabs } from "../../components/common/Tabs";
 import LiveTracking from "../Tracking/LiveTrackingPage";
@@ -165,7 +160,12 @@ export default function BmsPage() {
 
   const assetId = new URLSearchParams(window.location.search).get("vehicleId");
 
-  const { data: response, isLoading, isError, error } = useGetBmsData(assetId);
+  const {
+    data: response,
+    isLoading,
+    isError,
+    error,
+  } = useGetBmsData(assetId ?? "");
 
   /*
    * Supports both response shapes:
@@ -325,13 +325,13 @@ export default function BmsPage() {
 
   const minCellVoltageReading =
     cellVoltages.length > 0
-      ? Math.max(...cellVoltages)
-      : telemetry.CellVoltageMaxV;
+      ? Math.min(...cellVoltages)
+      : telemetry.CellVoltageMinV;
 
   const maxCellVoltageReading =
     cellVoltages.length > 0
-      ? Math.min(...cellVoltages)
-      : telemetry.CellVoltageMinV;
+      ? Math.max(...cellVoltages)
+      : telemetry.CellVoltageMaxV;
 
   const voltageBalanceStatus = telemetry.HasCriticalFault ? "CRITICAL" : "OK";
 
@@ -356,14 +356,17 @@ export default function BmsPage() {
     productionDate: formatDate(battery.ManufactureDate),
     manufacturer: additionalData.BMSManufacturer || battery.BMSIdentifier,
     typeCapacityRating: `${battery.BatteryChemistry} / ${battery.RatedCapacityAh} Ah`,
-    maxCellVoltage,
-    minCellVoltage,
+    maxCellVoltage: maxCellVoltageReading,
+    minCellVoltage: minCellVoltageReading,
     maxCellTemperature,
     minCellTemperature,
   };
 
   // Gauge needle angle calculation (-200A to +200A mapped to -90deg to +90deg).
-  const clampedCurrent = Math.max(-200, Math.min(200, batteryData.current));
+  const clampedCurrent = Math.max(
+    -200,
+    Math.min(200, batteryData.current ?? 0),
+  );
   const needleAngle = (clampedCurrent / 200) * 90;
 
   return (
@@ -603,7 +606,8 @@ export default function BmsPage() {
 
           <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm space-y-4">
             {/* Top 4 Summary Cards */}
-            {/* <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+            {/* Top 4 Summary Cards */}
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
               <SummaryHighlightCard
                 label="Max Cell V"
                 value={`${batteryData.maxCellVoltage.toFixed(3)} V`}
@@ -627,7 +631,7 @@ export default function BmsPage() {
                 value={`${batteryData.minCellTemperature.toFixed(1)} °C`}
                 sub="Latest snapshot"
               />
-            </div> */}
+            </div>
 
             {/* Tabs */}
             {/* <div className="flex items-center gap-2">
@@ -893,9 +897,10 @@ export default function BmsPage() {
 
                   <div className="flex gap-3 overflow-x-auto pb-3">
                     {cells.map((cell) => {
-                      const fillPercentage = Math.min(
-                        Math.max((cell.CellVoltageV / 4.2) * 100, 0),
-                        100,
+                      const fillPercentage = getFillPercentage(
+                        cell.CellVoltageV,
+                        minCellVoltageReading,
+                        maxCellVoltageReading,
                       );
                       // const fillPercentage = getFillPercentage(
                       //   cell.CellVoltageV,
@@ -1167,4 +1172,3 @@ const BmsTrendChart = memo(function BmsTrendChart({
     </div>
   );
 });
-        

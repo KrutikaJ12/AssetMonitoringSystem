@@ -1,9 +1,12 @@
+
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   createUserData,
   getusersData,
   updateUserData,
 } from "../api/userApi";
+
+type CreateUserVariables = object;
 
 type UpdateUserVariables = {
   userId: Parameters<typeof updateUserData>[0];
@@ -19,7 +22,8 @@ export const useUsers = () => {
 
 export const useCreateUser = () => {
   return useMutation({
-    mutationFn: createUserData,
+    mutationFn: (userData: CreateUserVariables) =>
+      createUserData(userData),
   });
 };
 

@@ -12,7 +12,7 @@ import { Link } from "react-router";
 // Define the table data using the interface
 
 interface SiteSummaryItem {
-  siteId: number;
+  siteId: string;
   siteName: string;
   totalAssets: number;
   activeAssets: number;
@@ -176,7 +176,7 @@ export default function SiteSummary({data}:SiteSummaryProps) {
                   {site.idleAssets}
                 </TableCell>
                 <TableCell className="py-3 text-gray-500 text-theme-sm dark:text-gray-400">
-                  {site.maintenance || 9}
+                  {site.maintenance}
                 </TableCell>
                 <TableCell className="py-3 text-gray-500 text-theme-sm dark:text-gray-400">
                   {site.operators}
@@ -207,7 +207,7 @@ export default function SiteSummary({data}:SiteSummaryProps) {
                       />
                     </div>
 
-                    <span>{site.utilizationPercentage}%</span>
+                    <span>{site.utilization}%</span>
                   </div>
                 </TableCell>
               </TableRow>

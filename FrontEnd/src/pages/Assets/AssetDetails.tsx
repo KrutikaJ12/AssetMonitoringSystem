@@ -2,41 +2,9 @@ import React from "react";
 import { useNavigate } from "react-router";
 import { Clock, Fuel, MapPin, Settings, Calendar } from "lucide-react";
 import AssetCluster from "../../components/common/Cluster/AssetCluster";
-
+import type { Asset } from "../../types/asset";
 interface AssetDetailsProps {
-  asset: {
-    AssetName: string;
-    AssetCode: string;
-    Status: string;
-    Category: string;
-    SiteName: string;
-    operator?: string;
-    customer?: string;
-    purchaseDate?: string;
-    Model: string;
-    SerialNo: string;
-    EngineHours: number;
-    IdleHours: number;
-    FuelPercentage: number;
-    lastUpdated: string;
-    lastService?: string;
-    nextService?: string;
-    maintenanceStatus?: string;
-    currentSite?: string;
-    lastSeen?: string;
-    latitude?: number;
-    longitude?: number;
-    refillData?: number | "NA";
-    drainData?: number | "NA";
-    tankCapacity?: number | "NA";
-    consumptionSensor?: number | "NA";
-    BatteryTemperatureC?: number;
-    WorkingHours?: number;
-    BatteryPowerKW?: number;
-    BatterySOC?: number;
-    BatteryVoltage?: number;
-    BatteryCurrent?: number;
-  };
+  asset: Asset;
 }
 
 const InfoRow = ({
@@ -191,9 +159,9 @@ export default function AssetDetails({ asset }: AssetDetailsProps) {
 
     navigate(trackingPath, {
       state: {
-        lat: asset.latitude,
-        lng: asset.longitude,
-        siteName: asset.currentSite || asset.SiteName,
+        lat: asset.Latitude,
+        lng: asset.Longitude,
+        siteName: asset.SiteName ?? "",
       },
     });
   };
@@ -242,12 +210,12 @@ export default function AssetDetails({ asset }: AssetDetailsProps) {
       <section className="p-4 ">
         <AssetCluster
           assetType="battery"
-          chargePercent={asset.BatterySOC}
-          voltage={asset.BatteryVoltage}
-          current={asset.BatteryCurrent}
-          power={asset.BatteryPowerKW}
-          temperature={asset.BatteryTemperatureC}
-          operatingHours={asset.WorkingHours}
+          chargePercent={asset.BatterySOC ?? undefined}
+          voltage={asset.BatteryVoltage ?? undefined}
+          current={asset.BatteryCurrent ?? undefined}
+          power={asset.BatteryPowerKW ?? undefined}
+          temperature={asset.BatteryTemperatureC ?? undefined}
+          operatingHours={asset.WorkingHours ?? undefined}
         />
         {/* <AdvancedFuelCluster asset={asset} /> */}
       </section>
@@ -281,7 +249,7 @@ export default function AssetDetails({ asset }: AssetDetailsProps) {
           <MetricCard
             icon={<Calendar size={18} />}
             title="Last Updated"
-            value={asset.lastUpdated}
+            value={asset.LastReportingTime ?? "N/A"}
           />
         </div>
 

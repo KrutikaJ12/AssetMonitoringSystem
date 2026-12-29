@@ -1,4 +1,4 @@
-import { useEffect, useState, useContext } from "react";
+import { useEffect, useState } from "react";
 import { toast, ToastContainer } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 
@@ -15,12 +15,12 @@ import { RecentAlerts } from "../../components/dashboard/RecentAlerts";
 import { SectionCard } from "../../components/cards/SectionCard";
 import WorkingHoursCard from "../../components/dashboard/WorkingHoursCard";
 import { useDashboard } from "../../hooks/useDashboard";
-import { socket } from "../../services/socket"; // <-- Socket import add kiya hai
+// import { socket } from "../../services/socket"; // <-- Socket import add kiya hai
 import { CarFront, BatteryChargingIcon, ChevronDown } from "lucide-react";
 import batteryImage from "../../../../FrontEnd/public/images/logo/batteryImage.png";
-import { AuthContext } from "../../context/AuthContext";
 import { useNavigate } from "react-router";
 import { Tabs, type TabItem } from "../../components/common/Tabs";
+import { useAuth } from "../../hooks/useAuth";
 /* =========================================================
    NOTIFICATION TYPE
 ========================================================= */
@@ -69,7 +69,7 @@ export default function Home() {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [headings, setHeadings] = useState("dashboard");
-  const { user } = useContext(AuthContext);
+  const { user } = useAuth();
   const fleetType =
     user?.fleetType == null || user?.fleetType === ""
       ? null
@@ -156,20 +156,7 @@ export default function Home() {
     }
   }, []);
 
-  /* =======================================================
-     SOCKET.IO REAL-TIME LISTENER
-  ======================================================= */
-  useEffect(() => {
-    socket.on("assetUpdate", (updatedAsset) => {
-      console.log("Real-time asset update received:", updatedAsset);
-      // Agar aap React Query use kar rahe hain, toh yahan refetch() call kar sakte hain
-      // taaki dashboard data automatically server se naya fetch ho jaye.
-    });
 
-    return () => {
-      socket.off("assetUpdate");
-    };
-  }, []);
 
   /* =======================================================
      REAL TIME NOTIFICATION
@@ -215,7 +202,6 @@ export default function Home() {
 
             draggable: true,
 
-            newestOnTop: true,
 
             /*
              * Unique ID.
@@ -343,88 +329,6 @@ export default function Home() {
   /* =======================================================
      TEST BROWSER NOTIFICATION
   ======================================================= */
-
-  const handleTestNotification = async () => {
-    if (typeof window === "undefined" || !("Notification" in window)) {
-      toast.error("This browser does not support notifications.");
-
-      return;
-    }
-
-    let permission = Notification.permission;
-
-    /* =====================================================
-       REQUEST PERMISSION
-    ===================================================== */
-
-    if (permission === "default") {
-      try {
-        permission = await Notification.requestPermission();
-
-        setNotificationPermission(permission);
-      } catch (err) {
-        console.error("Notification permission error:", err);
-
-        return;
-      }
-    }
-
-    /* =====================================================
-       DENIED
-    ===================================================== */
-
-    if (permission !== "granted") {
-      toast.warning(
-        "Please allow browser notifications from browser settings.",
-      );
-
-      return;
-    }
-
-    /* =====================================================
-       TEST TOAST
-    ===================================================== */
-
-    toast.error("Test Alert: Low Fuel Warning!", {
-      position: "top-right",
-
-      autoClose: 3000,
-
-      closeOnClick: true,
-
-      pauseOnHover: false,
-
-      toastId: `test-toast-${Date.now()}`,
-    });
-
-    /* =====================================================
-       TEST BROWSER NOTIFICATION
-    ===================================================== */
-
-    try {
-      const notification = new Notification("Low Fuel Warning!", {
-        body: "Vehicle VC-1001 fuel level is below the configured limit.",
-
-        icon: "/favicon.ico",
-
-        tag: `test-low-fuel-${Date.now()}`,
-
-        requireInteraction: false,
-      });
-
-      notification.onclick = () => {
-        window.focus();
-
-        notification.close();
-      };
-
-      window.setTimeout(() => {
-        notification.close();
-      }, 5000);
-    } catch (err) {
-      console.error("Test browser notification error:", err);
-    }
-  };
 
   /* =======================================================
      DASHBOARD DATA
@@ -760,7 +664,7 @@ export default function Home() {
           {(isGenericDashboard || fleetType === 1 || fleetType === 3) &&
             isWidgetVisible("fuelConsumption") && (
               <div>
-                <StatisticsChart data={data.fuelConsumption} />
+                <StatisticsChart/>
               </div>
             )}
 

@@ -1,17 +1,29 @@
 import { httpRequest, HttpMethods } from "../services";
+export interface AssetSummaryReport {
+  SiteName: string;
+  AssetID: number;
+  AssetCode: string;
+  StartDate: string;
+  EndDate: string;
+  WorkingHours: number;
+  FuelConsumedLitres: number | null;
+}
 
+export interface AssetSummaryReportParams {
+  assetId: number;
+  fromDate: string;
+  toDate: string;
+  reportType: "day" | "week" | "month";
+}
 // Asset Summary Report
-export const getAssetSummaryReports = (data: {
-    assetId: number;
-    fromDate: string;
-    toDate: string;
-    reportType: "day" | "week" | "month";
-}) => {
-    return httpRequest({
-        url: "/reports/assets-summary",
-        method: HttpMethods.POST,
-        payload:data,
-    });
+export const getAssetSummaryReports = (
+  data: AssetSummaryReportParams,
+) => {
+  return httpRequest<undefined, AssetSummaryReportParams>({
+    url: "/reports/assets-summary",
+    method: HttpMethods.POST,
+    payload: data,
+  });
 };
 // Speed Violation Report
 export const getSpeedViolationReports = () => {

@@ -13,11 +13,11 @@ export const useSites = () => {
   });
 };
 
-export const useCreateSite = () => {
-  return useMutation({
-    mutationFn: createSiteData,
+export const useCreateSite = () =>
+  useMutation({
+    mutationFn: (siteData: Record<string, unknown>) =>
+      createSiteData(siteData),
   });
-};
 
 export const useUpdateSite = () => {
   const queryClient = useQueryClient();

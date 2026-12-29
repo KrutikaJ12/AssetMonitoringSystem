@@ -15,16 +15,13 @@ interface AssetFormData {
 }
 
 interface UpdateAssetParams {
-  assetId: number;
+  assetId: string;
   assetData: AssetFormData;
 }
-export const useGetAssets = (siteId = null) => {
+export const useGetAssets = (siteId: string | number | null = null) => {
   const { data, isLoading, error } = useQuery({
     queryKey: ["assets", siteId],
     queryFn: () => getAssetsData(siteId),
-    //  enabled: !!siteId ,  //It prevents the API from being called before the user selects a site.
-    // enabled: Boolean(siteId),
-    // staleTime: 1000 * 60,
   });
 
   return {
@@ -34,11 +31,10 @@ export const useGetAssets = (siteId = null) => {
   };
 };
 
-export const useCreateAsset = () => {
-  return useMutation({
-    mutationFn: createAssetData,
+export const useCreateAsset = () =>
+  useMutation({
+    mutationFn: (assetData: AssetFormData) => createAssetData(assetData),
   });
-};
 
 export const useUpdateAsset = () => {
   const queryClient = useQueryClient();

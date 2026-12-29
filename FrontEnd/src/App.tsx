@@ -22,7 +22,7 @@ import SiteManagerDashboard from "./pages/Dashboard/SiteManagerDashboard";
 // import AdminDashboard from "./pages/Dashboard/AdminDashboard";
 import { RecentAlerts } from "./components/dashboard/RecentAlerts";
 import OperatorDashboard from "./pages/Dashboard/OperatorDashboard";
-import AssetAllocationTable from "./components/dashboard/AssetAllocationTable";
+
 import AssetTable from "./pages/Assets/AssetTable";
 import Reports from "./components/dashboard/Reports";
 import ProtectedRoute from "./routes/ProtectedRoute";
@@ -194,8 +194,10 @@ export default function App() {
             <Route
               path="/admin/alerts"
               element={
-                <ProtectedRoute moduleCode="ALERTS">
-                  <RecentAlerts />
+                <ProtectedRoute>
+                  <PermissionRoute permission="ALERTS">
+                    <RecentAlerts />
+                  </PermissionRoute>
                 </ProtectedRoute>
               }
             />

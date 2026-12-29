@@ -1,5 +1,8 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
-
+import type {
+  AssetSummaryReport,
+  AssetSummaryReportParams,
+} from "../api/reportsApi";
 import {
     getSpeedViolationReports,
     getStartStopReports,
@@ -11,9 +14,13 @@ import {
 
 // Asset Summary Report
 export const useAssetSummaryReports = () => {
-    return useMutation({
-        mutationFn: getAssetSummaryReports,
-    });
+  return useMutation<
+    AssetSummaryReport[],
+    Error,
+    AssetSummaryReportParams
+  >({
+    mutationFn: getAssetSummaryReports,
+  });
 };
 // Speed Violation Report
 export const useSpeedViolationReports = () => {

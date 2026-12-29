@@ -25,15 +25,7 @@ interface Reports {
   endDate: string;
   duration: string;
 }
-interface ReportItem {
-  SiteName: string;
-  AssetID: number;
-  AssetCode: string;
-  StartDate: string;
-  EndDate: string;
-  WorkingHours: number;
-  FuelConsumedLitres: number | null;
-}
+
 
 interface ReportFilters {
   assetId: number;
@@ -42,7 +34,12 @@ interface ReportFilters {
   reportType: "day" | "week" | "month";
 }
 
-
+interface ReportFilters {
+  assetId: number;
+  fromDate: string;
+  toDate: string;
+  reportType: "day" | "week" | "month";
+}
 
 // =======================================================
 const formatDisplayDate = (date?: Date | string) => {
@@ -71,7 +68,7 @@ const Reports = () => {
   const location = useLocation();
 
   const { hasPermission } = useAuth();
-  const { mutate: generateAssetSummary, data: reportsData } =
+  const { mutate: generateAssetSummary, data: reportsData = [] } =
     useAssetSummaryReports();
   const [searchParams] = useSearchParams();
 
@@ -85,20 +82,22 @@ const Reports = () => {
   const handleExport = () => {
     const headers = [
       "Site Name",
-      "Vehicle No",
+      "Asset ID",
       "Start Date",
       "End Date",
-      "Duration",
+      "Working Hours",
+      "Fuel Consumption",
     ];
 
     const csvData = reportsData
-      .map((rdata) =>
+      .map((item) =>
         [
-          rdata.siteName,
-          rdata.vehicaleNo,
-          rdata.startDate,
-          rdata.endDate,
-          rdata.duration,
+          item.SiteName,
+          item.AssetCode,
+          item.StartDate,
+          item.EndDate,
+          item.WorkingHours,
+          item.FuelConsumedLitres ?? "-",
         ].join(","),
       )
       .join("\n");
@@ -106,15 +105,15 @@ const Reports = () => {
     const blob = new Blob([[headers.join(","), csvData].join("\n")], {
       type: "text/csv",
     });
+
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
+
     link.href = url;
     link.download = "reports_data.csv";
     link.click();
 
-    // setToastType("success");
-    // setToastMessage("Data exported successfully!");
-    // setTimeout(() => setToastMessage(null), 3000);
+    URL.revokeObjectURL(url);
   };
   // ================= PDF EXPORT FUNCTION =================
   const handlePdfExport = () => {
@@ -125,13 +124,23 @@ const Reports = () => {
 
     autoTable(doc, {
       startY: 25,
-      head: [["Site Name", "Vehicle No", "Start Date", "End Date", "Duration"]],
+      head: [
+        [
+          "Site Name",
+          "Asset ID",
+          "Start Date",
+          "End Date",
+          "Working Hours",
+          "Fuel Consumption",
+        ],
+      ],
       body: reportsData.map((item) => [
-        item.siteName,
-        item.vehicaleNo,
-        item.startDate,
-        item.endDate,
-        item.duration,
+        item.SiteName,
+        item.AssetCode,
+        item.StartDate,
+        item.EndDate,
+        item.WorkingHours,
+        item.FuelConsumedLitres ?? "-",
       ]),
       theme: "grid",
     });

@@ -40,14 +40,21 @@ interface AuthContextValue extends AuthState {
   hasRole: (roleCode: string) => boolean;
   hasModule: (moduleCode: string) => boolean;
 }
+interface AuthUser {
+  fullName: string;
+  emailId: string;
+  [key: string]: unknown;
+}
+
 interface LoginAuthData {
   accessToken: string;
-  user: Record<string, unknown>;
+  user: AuthUser;
   roles?: AuthRole[];
   permissions?: AuthPermission[];
   permissionCodes?: string[];
   modules?: AuthModule[];
 }
+
 export const AuthContext = createContext<AuthContextValue | null>(null);
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL;
@@ -63,6 +70,7 @@ const emptyAuthState: AuthState = {
 };
 
 function loadStoredAuthentication(): AuthState {
+  
   try {
     const stored = localStorage.getItem(STORAGE_KEY);
 
@@ -97,20 +105,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   //   sessionStorage.setItem(STORAGE_KEY, JSON.stringify(newState));
   // }, []);
   const setAuthentication = useCallback((data: LoginAuthData) => {
-    const newState = {
+    const newState: AuthState = {
       accessToken: data.accessToken,
       user: data.user,
-      roles: data.roles || [],
-      permissions: data.permissions || [],
-      permissionCodes: data.permissionCodes || [],
-      modules: data.modules || [],
+      roles: data.roles ?? [],
+      permissions: data.permissions ?? [],
+      permissionCodes: data.permissionCodes ?? [],
+      modules: data.modules ?? [],
     };
 
     setAuthState(newState);
 
-    localStorage.setItem("asset-monitoring-auth", JSON.stringify(newState));
-
-    // Add this line
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(newState));
     localStorage.setItem("accessToken", data.accessToken);
   }, []);
   const clearAuthentication = useCallback(() => {

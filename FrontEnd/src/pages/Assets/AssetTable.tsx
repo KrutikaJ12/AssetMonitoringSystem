@@ -7,7 +7,7 @@ import {
   TableHeader,
   TableRow,
 } from "../../components/ui/table";
-import { Download, Eye, Search, SquarePen, Trash2,Bell } from "lucide-react";
+import { Download, Eye, Search, SquarePen, Trash2, Bell } from "lucide-react";
 import Button from "../../components/ui/button/Button";
 // import Drawer from "../../ui/Drawer/Drawer";
 import { Modal } from "../../components/ui/modal";
@@ -17,7 +17,7 @@ import { useGetAssets } from "../../hooks/useAssets";
 import AssetModal from "./AssetModal";
 import { useSearchParams } from "react-router";
 import { useNavigate } from "react-router";
-
+import type { Asset } from "../../types/asset";
 // const assetsData = [
 //   {
 //     assetId: "EX001",
@@ -75,84 +75,70 @@ import { useNavigate } from "react-router";
 //     fuelLevel: 68,
 //   },
 // ];
-interface Asset {
-  assetId: string;
-  assetName: string;
-  category: string;
-  site: string;
-  status: string;
-  operator: string;
-  engineHours: number;
-  idleHours: number;
-  fuelLevel: number;
-}
-const asset = {
-  assetId: "EX001",
-  name: "Excavator",
-  category: "Earth Moving",
-  site: "Mumbai",
-  operator: "John",
-  customer: "ABC Construction",
-  purchaseDate: "12 Jan 2023",
-  model: "CAT 320D",
-  serialNumber: "CAT320D-EX001",
-  status: "Active",
-  engineHours: 1250,
-  idleHours: 180,
-  fuelLevel: 75,
-  lastUpdated: "18 Jun 2026 • 10:42 AM",
-  lastService: "12 Jun 2026",
-  nextService: "150 hrs remaining",
-  maintenanceStatus: "Good",
-  currentSite: "Mumbai Site",
-  lastSeen: "5 mins ago",
-};
-interface AssetTableProps {
-  data: Asset[];
-}
-export function AssetTable(Asset: AssetTableProps) {
+
+export function AssetTable() {
   // Read siteId on the Assets page
   const [searchParams] = useSearchParams();
   const siteId = searchParams.get("siteId");
-  const { data, isLoading, error } = useGetAssets(siteId);
+  const { data } = useGetAssets(siteId);
   console.log("assetData", data);
   const [search, setSearch] = useState("");
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [selectedSiteFilter, setSelectedSiteFilter] = useState("");
   const [status, setStatus] = useState("");
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
-  const [mode, setMode] = useState<
-    "add" | "edit" | "view" | "delete" | "reset-password"
-  >("add");
+  const [mode, setMode] = useState<"add" | "edit" | "view">("add");
   const [selectedAsset, setSelectedAsset] = useState<Asset | null>(null);
   const navigate = useNavigate();
-  const hasFilters = search || selectedAsset || status;
-  const sites = [
-    { code: "MUM", name: "Mumbai" },
-    { code: "PUN", name: "Pune" },
-    { code: "VAS", name: "Vashi" },
-  ];
-  const filteredData = data?.assetData?.filter((data) => {
-    // const matchesSearch =
-    //   data.assetName.toLowerCase().includes(search.toLowerCase()) ||
-    //   data.category.toLowerCase().includes(search.toLowerCase());
-    const matchSite = selectedSiteFilter
-      ? data.site === selectedSiteFilter
+  const hasFilters =
+    search.trim() !== "" || selectedSiteFilter !== "" || status !== "";
+
+  const assets: Asset[] = data?.assetData ?? [];
+
+  const sites = Array.from(
+    new Map<number, { id: number; name: string }>(
+      assets
+        .filter((asset) => asset.SiteID !== null && asset.SiteName !== null)
+        .map((asset) => [
+          asset.SiteID as number,
+          {
+            id: asset.SiteID as number,
+            name: asset.SiteName as string,
+          },
+        ]),
+    ).values(),
+  );
+
+  const filteredData: Asset[] = assets.filter((asset: Asset) => {
+    const searchText = search.trim().toLowerCase();
+
+    const matchesSearch = [
+      asset.AssetCode,
+      asset.AssetName,
+      asset.AssetTypeName,
+      asset.OperatorName,
+    ].some((value) => value?.toLowerCase().includes(searchText));
+
+    const matchesSite = selectedSiteFilter
+      ? String(asset.SiteID) === selectedSiteFilter
       : true;
-    // return matchesSearch && matchSite;
-    return matchSite;
+
+    const matchesStatus = status ? asset.Status === status : true;
+
+    return matchesSearch && matchesSite && matchesStatus;
   });
   console.log(filteredData, "filter");
   const clearFilters = () => {
     setSearch("");
-    setSelectedSite("");
+    setSelectedSiteFilter("");
+    setStatus("");
   };
   const { hasPermission } = useAuth();
   const handleExport = () => {
     const headers = [
       "Asset ID",
       "Name",
-      "Category",
+      "Asset Type",
       "Site",
       "Status",
       "Operator",
@@ -164,15 +150,15 @@ export function AssetTable(Asset: AssetTableProps) {
     const csvData = filteredData
       .map((asset) =>
         [
-          asset.assetId,
-          asset.assetName,
-          asset.category,
-          asset.site,
-          asset.status || "N/A",
-          asset.operator,
-          asset.engineHours,
-          asset.idleHours,
-          asset.fuelLevel,
+          asset.AssetCode,
+          asset.AssetName,
+          asset.AssetTypeName,
+          asset.SiteName,
+          asset.Status ?? "N/A",
+          asset.OperatorName ?? "N/A",
+          asset.EngineHours ?? "",
+          asset.IdleHours ?? "",
+          asset.FuelPercentage ?? "",
         ].join(","),
       )
       .join("\n");
@@ -191,18 +177,38 @@ export function AssetTable(Asset: AssetTableProps) {
     // setTimeout(() => setToastMessage(null), 3000);
   };
 
-  const handleNavigateToLiveMap = (asset) => {
+  const handleNavigateToLiveMap = (asset: Asset) => {
+    if (!asset.SiteID) return;
+
     navigate("/admin/live-tracking", {
       state: {
-        siteId: asset.SiteID || asset.id,
+        siteId: asset.SiteID,
         siteName: asset.SiteName,
-        locationName: asset.LocationName || asset.SiteName,
-        lat: parseFloat(asset.Latitude) || 19.076,
-        lng: parseFloat(asset.Longitude) || 72.8777,
+        locationName: asset.SiteName,
       },
     });
   };
+  const handleDelete = (asset: Asset) => {
+    setSelectedAsset(asset);
+    // Open your delete confirmation modal here.
+  };
 
+  const handleNotification = (asset: Asset) => {
+    setSelectedAsset(asset);
+    // Open your existing notification workflow here.
+  };
+  const getAssetTypeIcon = (assetTypeName: string) => {
+    switch (assetTypeName.toLowerCase()) {
+      case "diesel forklift":
+        return "🚜";
+      case "electric forklift":
+        return "🔋";
+      case "excavator":
+        return "🏗️";
+      default:
+        return "🚘";
+    }
+  };
   return (
     <>
       <div className=" h-10 flex justify-end gap-4 mb-4  ">
@@ -248,15 +254,13 @@ export function AssetTable(Asset: AssetTableProps) {
 
           {/* Sites Filter */}
           <select
-            value={selectedAsset}
-            onChange={(e) => {
-              setSelectedAsset(e.target.value);
-            }}
-            className="rounded-lg border border-gray-300 bg-gray-50 px-3 py-2 text-sm text-gray-700 focus:border-brand-500 focus:outline-none dark:border-gray-700 dark:bg-gray-800 dark:text-white min-w-[150px]"
+            value={selectedSiteFilter}
+            onChange={(e) => setSelectedSiteFilter(e.target.value)}
+            className="rounded-lg border border-gray-300 bg-gray-50 px-3 py-2 text-sm text-gray-700 min-w-[150px]"
           >
             <option value="">All sites</option>
             {sites.map((site) => (
-              <option key={site.code} value={site.name}>
+              <option key={site.id} value={String(site.id)}>
                 {site.name}
               </option>
             ))}
@@ -283,200 +287,197 @@ export function AssetTable(Asset: AssetTableProps) {
         <div className="max-w-full overflow-x-auto">
           <Table>
             {/* Table Header */}
-           <TableHeader className="border-y border-gray-100 dark:border-gray-800">
-  <TableRow>
-    <TableCell
-      isHeader
-      className="py-3 text-left font-medium text-gray-500 text-theme-xs dark:text-gray-400"
-    >
-      Asset No.
-    </TableCell>
-    
-    {/* Corrected Asset Type Header - Indented to align with icon + text */}
-    <TableCell
-      isHeader
-      className="py-3 px-3 text-left font-medium text-gray-500 text-theme-xs dark:text-gray-400"
-    >
-      Asset Type
-    </TableCell>
+            <TableHeader className="border-y border-gray-100 dark:border-gray-800">
+              <TableRow>
+                <TableCell
+                  isHeader
+                  className="py-3 text-left font-medium text-gray-500 text-theme-xs dark:text-gray-400"
+                >
+                  Asset No.
+                </TableCell>
 
-    {/* <TableCell
+                {/* Corrected Asset Type Header - Indented to align with icon + text */}
+                <TableCell
+                  isHeader
+                  className="py-3 px-3 text-left font-medium text-gray-500 text-theme-xs dark:text-gray-400"
+                >
+                  Asset Type
+                </TableCell>
+
+                {/* <TableCell
       isHeader
       className="py-3 text-left font-medium text-gray-500 text-theme-xs dark:text-gray-400"
     >
       Category
     </TableCell> */}
-    <TableCell
-      isHeader
-      className="py-3 text-left font-medium text-gray-500 text-theme-xs dark:text-gray-400"
-    >
-      Assigned Site
-    </TableCell>
-    <TableCell
-      isHeader
-      className="py-3 text-left font-medium text-gray-500 text-theme-xs dark:text-gray-400"
-    >
-      Operator
-    </TableCell>
-    <TableCell
-      isHeader
-      className="py-3 text-left font-medium text-gray-500 text-theme-xs dark:text-gray-400"
-    >
-      LastReporting Time
-    </TableCell>
-    <TableCell
-      isHeader
-      className="py-3 text-left font-medium text-gray-500 text-theme-xs dark:text-gray-400"
-    >
-      Speed
-    </TableCell>
-    <TableCell
-      isHeader
-      className="py-3 text-left font-medium text-gray-500 text-theme-xs dark:text-gray-400"
-    >
-      Status
-    </TableCell>
-     <TableCell
-      isHeader
-      className="py-3 text-left font-medium text-gray-500 text-theme-xs dark:text-gray-400"
-    >
-      Status Duration
-    </TableCell>
-    <TableCell
-      isHeader
-      className="py-3 text-left font-medium text-gray-500 text-theme-xs dark:text-gray-400"
-    >
-      Engine Hours
-    </TableCell>
-    <TableCell
-      isHeader
-      className="py-3 text-left font-medium text-gray-500 text-theme-xs dark:text-gray-400"
-    >
-      Idle Hours
-    </TableCell>
-    <TableCell
-      isHeader
-      className="py-3 text-left font-medium text-gray-500 text-theme-xs dark:text-gray-400"
-    >
-      Fuel %
-    </TableCell>
-    {hasPermission("ASSET_VIEW") && (
-      <TableCell
-        isHeader
-        className="py-3 text-left font-medium text-gray-500 text-theme-xs dark:text-gray-400"
-      >
-        Actions
-      </TableCell>
-    )}
-  </TableRow>
-</TableHeader>
+                <TableCell
+                  isHeader
+                  className="py-3 text-left font-medium text-gray-500 text-theme-xs dark:text-gray-400"
+                >
+                  Assigned Site
+                </TableCell>
+                <TableCell
+                  isHeader
+                  className="py-3 text-left font-medium text-gray-500 text-theme-xs dark:text-gray-400"
+                >
+                  Operator
+                </TableCell>
+                <TableCell
+                  isHeader
+                  className="py-3 text-left font-medium text-gray-500 text-theme-xs dark:text-gray-400"
+                >
+                  LastReporting Time
+                </TableCell>
+                <TableCell
+                  isHeader
+                  className="py-3 text-left font-medium text-gray-500 text-theme-xs dark:text-gray-400"
+                >
+                  Speed
+                </TableCell>
+                <TableCell
+                  isHeader
+                  className="py-3 text-left font-medium text-gray-500 text-theme-xs dark:text-gray-400"
+                >
+                  Status
+                </TableCell>
+                <TableCell
+                  isHeader
+                  className="py-3 text-left font-medium text-gray-500 text-theme-xs dark:text-gray-400"
+                >
+                  Status Duration
+                </TableCell>
+                <TableCell
+                  isHeader
+                  className="py-3 text-left font-medium text-gray-500 text-theme-xs dark:text-gray-400"
+                >
+                  Engine Hours
+                </TableCell>
+                <TableCell
+                  isHeader
+                  className="py-3 text-left font-medium text-gray-500 text-theme-xs dark:text-gray-400"
+                >
+                  Idle Hours
+                </TableCell>
+                <TableCell
+                  isHeader
+                  className="py-3 text-left font-medium text-gray-500 text-theme-xs dark:text-gray-400"
+                >
+                  Fuel %
+                </TableCell>
+                {hasPermission("ASSET_VIEW") && (
+                  <TableCell
+                    isHeader
+                    className="py-3 text-left font-medium text-gray-500 text-theme-xs dark:text-gray-400"
+                  >
+                    Actions
+                  </TableCell>
+                )}
+              </TableRow>
+            </TableHeader>
 
-{/* Table Body */}
-<TableBody className="divide-y divide-gray-100 dark:divide-gray-800">
-  {filteredData?.map((asset, index) => (
-    <TableRow key={asset.AssetCode || index}>
-      <TableCell className="py-3 text-left text-gray-500 text-theme-sm dark:text-gray-400">
-        {asset.AssetCode}
-      </TableCell>
-      
-      {/* Asset Type Body Cell with Matching Padding */}
-      <TableCell className="py-3 px-3 text-left text-gray-500 text-theme-sm dark:text-gray-400">
-        <div className="flex items-center">
-          {asset.AssetTypeImage ? (
-            <img
-              src={asset.AssetTypeImage}
-              alt={asset.AssetTypeName}
-              className="h-6 w-6 object-contain"
-            />
-          ) : (
-            <span className="flex h-6 w-6 items-center justify-center text-lg leading-none">
-              🚜
-            </span>
-          )}
-          <span>{asset.AssetTypeName}</span>
-        </div>
-      </TableCell>
+            {/* Table Body */}
+            <TableBody className="divide-y divide-gray-100 dark:divide-gray-800">
+              {filteredData?.map((asset, index) => (
+                <TableRow key={asset.AssetCode || index}>
+                  <TableCell className="py-3 text-left text-gray-500 text-theme-sm dark:text-gray-400">
+                    {asset.AssetCode}
+                  </TableCell>
 
-      <TableCell className="py-3 text-left text-theme-sm">
-        <button
-          onClick={() => handleNavigateToLiveMap(asset)}
-          className="cursor-pointer text-left font-medium text-brand-600 underline underline-offset-2 transition-colors hover:text-brand-500 dark:text-gray-300 dark:hover:text-brand-400"
-        >
-          {asset.SiteName}
-        </button>
-      </TableCell>
-      <TableCell className="py-3 text-left text-gray-500 text-theme-sm dark:text-gray-400">
-        {asset.OperatorName ?? "-"}
-      </TableCell>
-      <TableCell className="py-3 text-left text-gray-500 text-theme-sm dark:text-gray-400">
-        {asset.LastReportingTime ?? "-"}
-      </TableCell>
-      <TableCell className="py-3 text-left text-gray-500 text-theme-sm dark:text-gray-400">
-        {asset.SpeedKph ?? "-"}
-      </TableCell>
-      <TableCell className="py-3 text-left text-gray-500 text-theme-sm dark:text-gray-400">
-        <Badge
-          size="sm"
-          color={
-            asset.Status === "RUNNING"
-              ? "success"
-              : asset.Status === "IDLE"
-                ? "warning"
-                : "error"
-          }
-        >
-          {asset.Status}
-        </Badge>
-      </TableCell>
-       <TableCell className="py-3 text-left text-gray-500 text-theme-sm dark:text-gray-400">
-        {"-"}
-      </TableCell>
-      <TableCell className="py-3 text-left text-gray-500 text-theme-sm dark:text-gray-400">
-        {asset.EngineHours}
-      </TableCell>
-      <TableCell className="py-3 text-left text-gray-500 text-theme-sm dark:text-gray-400">
-        {asset.IdleHours}
-      </TableCell>
-      <TableCell className="py-3 text-left text-gray-500 text-theme-sm dark:text-gray-400">
-        {asset.FuelPercentage}%
-      </TableCell>
-      {hasPermission("ASSET_VIEW") && (
-        <TableCell className="py-3 text-left text-gray-500 text-theme-sm dark:text-gray-400">
-          <div className="flex items-center gap-3">
-            <button
-              onClick={() => {
-                setSelectedAsset(asset);
-                setIsDrawerOpen(true);
-                setMode("view");
-              }}
-            >
-              <Eye />
-            </button>
-            <button
-              onClick={() => {
-                setSelectedAsset(asset);
-                setIsModalOpen(true);
-                setMode("edit");
-              }}
-            >
-              <SquarePen />
-            </button>
-            <button onClick={() => handleDelete(asset)}>
-              <Trash2 />
-            </button>
-            <button
-        type="button"
-        title="Notifications"
-        onClick={() => handleNotification(asset)}
-      >
-        <Bell/>
-      </button>
-          </div>
-        </TableCell>
-      )}
-    </TableRow>
-  ))}
-</TableBody>
+                  {/* Asset Type Body Cell with Matching Padding */}
+                  <TableCell className="py-3 px-3 text-left text-gray-500 text-theme-sm dark:text-gray-400">
+                    <div className="flex items-center">
+                      (
+                      <span className="flex h-6 w-6 items-center justify-center text-lg leading-none">
+                        {getAssetTypeIcon(asset.AssetTypeName)}
+                      </span>
+                      ): (
+                      <span className="flex h-6 w-6 items-center justify-center text-lg leading-none">
+                        🚜
+                      </span>
+                      )<span>{asset.AssetTypeName}</span>
+                    </div>
+                  </TableCell>
+
+                  <TableCell className="py-3 text-left text-theme-sm">
+                    <button
+                      onClick={() => handleNavigateToLiveMap(asset)}
+                      className="cursor-pointer text-left font-medium text-brand-600 underline underline-offset-2 transition-colors hover:text-brand-500 dark:text-gray-300 dark:hover:text-brand-400"
+                    >
+                      {asset.SiteName}
+                    </button>
+                  </TableCell>
+                  <TableCell className="py-3 text-left text-gray-500 text-theme-sm dark:text-gray-400">
+                    {asset.OperatorName ?? "-"}
+                  </TableCell>
+                  <TableCell className="py-3 text-left text-gray-500 text-theme-sm dark:text-gray-400">
+                    {asset.LastReportingTime ?? "-"}
+                  </TableCell>
+                  <TableCell className="py-3 text-left text-gray-500 text-theme-sm dark:text-gray-400">
+                    {asset.SpeedKph ?? "-"}
+                  </TableCell>
+                  <TableCell className="py-3 text-left text-gray-500 text-theme-sm dark:text-gray-400">
+                    <Badge
+                      size="sm"
+                      color={
+                        asset.Status === "RUNNING"
+                          ? "success"
+                          : asset.Status === "IDLE"
+                            ? "warning"
+                            : "error"
+                      }
+                    >
+                      {asset.Status}
+                    </Badge>
+                  </TableCell>
+                  <TableCell className="py-3 text-left text-gray-500 text-theme-sm dark:text-gray-400">
+                    {"-"}
+                  </TableCell>
+                  <TableCell className="py-3 text-left text-gray-500 text-theme-sm dark:text-gray-400">
+                    {asset.EngineHours}
+                  </TableCell>
+                  <TableCell className="py-3 text-left text-gray-500 text-theme-sm dark:text-gray-400">
+                    {asset.IdleHours}
+                  </TableCell>
+                  <TableCell className="py-3 text-left text-gray-500 text-theme-sm dark:text-gray-400">
+                    {asset.FuelPercentage}%
+                  </TableCell>
+                  {hasPermission("ASSET_VIEW") && (
+                    <TableCell className="py-3 text-left text-gray-500 text-theme-sm dark:text-gray-400">
+                      <div className="flex items-center gap-3">
+                        <button
+                          onClick={() => {
+                            setSelectedAsset(asset);
+                            setIsDrawerOpen(true);
+                            setMode("view");
+                          }}
+                        >
+                          <Eye />
+                        </button>
+                        <button
+                          onClick={() => {
+                            setSelectedAsset(asset);
+                            setIsModalOpen(true);
+                            setMode("edit");
+                          }}
+                        >
+                          <SquarePen />
+                        </button>
+                        <button onClick={() => handleDelete(asset)}>
+                          <Trash2 />
+                        </button>
+                        <button
+                          type="button"
+                          title="Notifications"
+                          onClick={() => handleNotification(asset)}
+                        >
+                          <Bell />
+                        </button>
+                      </div>
+                    </TableCell>
+                  )}
+                </TableRow>
+              ))}
+            </TableBody>
           </Table>
 
           {isDrawerOpen && (

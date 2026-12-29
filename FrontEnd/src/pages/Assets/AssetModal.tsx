@@ -7,33 +7,14 @@ import Button from "../../components/ui/button/Button";
 import Select from "../../components/form/Select";
 import Label from "../../components/form/Label";
 import { useCreateAsset, useUpdateAsset } from "../../hooks/useAssets";
-
-
-
-interface AssetOption {
-  SiteID: number;
-  SiteName: string;
-  AssetTypeID: number;
-  AssetTypeName: string;
-}
-
-interface SelectedAsset {
-  AssetID: number;
-  AssetCode?: string;
-  AssetName?: string;
-  AssetTypeID?: number | "";
-  RegistrationNo?: string;
-  SiteID?: number | "";
-  Status?: string;
-  OperatorName?: string;
-}
+import type { Asset } from "../../types/asset";
 
 interface AssetModalProps {
   isOpen: boolean;
   onClose: () => void;
   mode: "add" | "edit" | "view";
-  assets: AssetOption[];
-  selectedAsset?: SelectedAsset | null;
+  assets: Asset[];
+  selectedAsset?: Asset | null;
 }
 const AssetModal = ({
   isOpen,
@@ -43,7 +24,7 @@ const AssetModal = ({
   selectedAsset,
 }: AssetModalProps) => {
   const createAssetMutation = useCreateAsset();
-  const updateAssetMutation = useUpdateAsset()
+  const updateAssetMutation = useUpdateAsset();
   // const updateSiteMutation = useUpdateSite();
   const [formData, setFormData] = useState({
     assetCode: "",
@@ -52,7 +33,7 @@ const AssetModal = ({
     regNo: "",
     siteId: "",
     status: "IDLE",
-    operator:""
+    operator: "",
   });
   const modalConfig = {
     add: {
@@ -86,24 +67,26 @@ const AssetModal = ({
       label: "OFFLINE",
     },
   ];
-const siteOptions = assets?.map((site) => ({
-  value: String(site.SiteID),
-  label: site.SiteName,
-}));
-  
-const assetTypeOptions = [
-  ...new Map(
-    assets?.map((asset) => [
-      asset.AssetTypeID,
-      {
-        value: String(asset.AssetTypeID),
-        label: asset.AssetTypeName,
-      },
-    ]) ?? []
-  ).values(),
-];
- 
-  console.log("formData", formData,selectedAsset);
+  const siteOptions = assets
+    ?.filter((asset) => asset.SiteID !== null && asset.SiteName !== null)
+    .map((asset) => ({
+      value: String(asset.SiteID),
+      label: asset.SiteName as string,
+    }));
+
+  const assetTypeOptions = [
+    ...new Map(
+      assets?.map((asset) => [
+        asset.AssetTypeID,
+        {
+          value: String(asset.AssetTypeID),
+          label: asset.AssetTypeName,
+        },
+      ]) ?? [],
+    ).values(),
+  ];
+
+  console.log("formData", formData, selectedAsset);
   useEffect(() => {
     if (selectedAsset && (mode === "edit" || mode === "view")) {
       setFormData({
@@ -113,8 +96,7 @@ const assetTypeOptions = [
         regNo: selectedAsset.RegistrationNo ?? "",
         siteId: String(selectedAsset.SiteID ?? ""),
         status: selectedAsset.Status ?? "IDLE",
-        operator:selectedAsset.OperatorName ?? "",
-        
+        operator: selectedAsset.OperatorName ?? "",
       });
     }
 
@@ -131,30 +113,29 @@ const assetTypeOptions = [
     }
   }, [selectedAsset, mode]);
 
-
   const handleSubmit = () => {
-  if (mode === "add") {
-    createAssetMutation.mutate(formData, {
-      onSuccess: () => {
-        onClose(); // ✅ Save Asset ke baad modal close
-      },
-    });
-  }
-
- if (mode === "edit" && selectedAsset) {
-  updateAssetMutation.mutate(
-    {
-      assetId: selectedAsset.AssetID,
-      assetData: formData,
-    },
-    {
-      onSuccess: () => {
-        onClose();
-      },
+    if (mode === "add") {
+      createAssetMutation.mutate(formData, {
+        onSuccess: () => {
+          onClose(); // ✅ Save Asset ke baad modal close
+        },
+      });
     }
-  );
-}
-};
+
+    if (mode === "edit" && selectedAsset) {
+      updateAssetMutation.mutate(
+        {
+          assetId: selectedAsset.AssetID,
+          assetData: formData,
+        },
+        {
+          onSuccess: () => {
+            onClose();
+          },
+        },
+      );
+    }
+  };
   return (
     <Modal isOpen={isOpen} onClose={onClose}>
       <h2 className="text-2xl font-semibold mb-3">{modalConfig[mode].title}</h2>
@@ -233,10 +214,8 @@ const assetTypeOptions = [
           />
         </div>
 
-         <div>
-          <label className="mb-2 block text-sm font-medium">
-            Operator
-          </label>
+        <div>
+          <label className="mb-2 block text-sm font-medium">Operator</label>
 
           <InputField
             type="email"
@@ -265,19 +244,13 @@ const assetTypeOptions = [
           />
         </div>
       </div>
-     <div className="flex justify-between mt-5">
-  <Button
-    size="md"
-    variant="outline"
-    onClick={onClose}
-  >
-    Cancel
-  </Button>
+      <div className="flex justify-between mt-5">
+        <Button size="md" variant="outline" onClick={onClose}>
+          Cancel
+        </Button>
 
-  <Button onClick={handleSubmit}>
-    {modalConfig[mode].buttonText}
-  </Button>
-</div>
+        <Button onClick={handleSubmit}>{modalConfig[mode].buttonText}</Button>
+      </div>
     </Modal>
   );
 };
