@@ -584,7 +584,7 @@ export default function Home() {
    <div className="mb-4 flex w-full items-center justify-between">
   {/* Tabs - Conditional Heading */}
   <div>
-    {!isGenericDashboard && fleetType !== 2 && fleetType !== 3 && (
+    {!isGenericDashboard && Number(fleetType) === 2 && (
       <Tabs
         tabs={[
           { key: "dashboard", label: "Dashboard Overview" },
