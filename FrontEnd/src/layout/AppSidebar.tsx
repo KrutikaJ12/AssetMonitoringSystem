@@ -155,22 +155,35 @@ const AppSidebar: React.FC = () => {
 
   // 👇 YAHAN SE START: CustomerID === 1 par BMS reports hide karein
 
-  const currentCustomerId = Number(
+ const rawCustomerId =
     (
       user as {
-        customerId?: number;
-        CustomerID?: number;
+        customerId?: number | string;
+        CustomerID?: number | string;
+        customer_id?: number | string;
       } | null
     )?.customerId ??
-      (
-        user as {
-          customerId?: number;
-          CustomerID?: number;
-        } | null
-      )?.CustomerID ??
-      localStorage.getItem("customerId") ??
-      localStorage.getItem("CustomerID"),
-  );
+    (
+      user as {
+        customerId?: number | string;
+        CustomerID?: number | string;
+        customer_id?: number | string;
+      } | null
+    )?.CustomerID ??
+    (
+      user as {
+        customerId?: number | string;
+        CustomerID?: number | string;
+        customer_id?: number | string;
+      } | null
+    )?.customer_id ??
+    localStorage.getItem("customerId") ??
+    localStorage.getItem("CustomerID");
+
+  const currentCustomerId =
+    rawCustomerId !== null && rawCustomerId !== undefined && rawCustomerId !== ""
+      ? Number(rawCustomerId)
+      : null;
 
   const isBmsReport = (entry: { name?: string; path?: string }) => {
     const name = (entry.name || "").toLowerCase();
@@ -191,10 +204,19 @@ const AppSidebar: React.FC = () => {
     .map((item) => {
       if (!item.subItems) return item;
 
+      const isReportsMenu = item.name.toLowerCase() === "reports";
+
       return {
         ...item,
         subItems: item.subItems.filter((sub) => {
-          // CustomerID 2: Only BMS reports
+          if (!isReportsMenu) return true;
+
+          // Customer 1: BMS reports hide
+          if (currentCustomerId === 1) {
+            return !sub.hideForCustomerOne && !isBmsReport(sub);
+          }
+
+          // Customer 2: Only BMS reports
           if (currentCustomerId === 2) {
             return isBmsReport(sub);
           }
